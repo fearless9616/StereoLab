@@ -1,0 +1,238 @@
+import type { PeriodicElement } from '../types/chemistry';
+
+export const CPK_COLORS: Record<string, string> = {
+  C: '#64748B',
+  H: '#E2E8F0',
+  O: '#EF4444',
+  N: '#3B82F6',
+  Cl: '#22C55E',
+  Br: '#D97706',
+  F: '#A3E635',
+  I: '#C084FC',
+  S: '#FACC15',
+  P: '#FB923C',
+  B: '#F472B6',
+  Si: '#94A3B8',
+  Na: '#818CF8',
+  K: '#A78BFA',
+  Mg: '#34D399',
+  Ca: '#4ADE80',
+  Fe: '#F97316',
+  Cu: '#EA580C',
+};
+
+export function getCpkColor(element: string): string {
+  return CPK_COLORS[element] ?? '#38BDF8';
+}
+
+export const COVALENT_RADII: Record<string, number> = {
+  H: 0.28,
+  C: 0.44,
+  N: 0.42,
+  O: 0.4,
+  F: 0.36,
+  P: 0.5,
+  S: 0.49,
+  Cl: 0.48,
+  Br: 0.54,
+  I: 0.59,
+  B: 0.45,
+  Si: 0.52,
+};
+
+export function getAtomRadius(element: string): number {
+  return COVALENT_RADII[element] ?? 0.46;
+}
+
+export const STANDARD_VALENCE: Record<string, number> = {
+  H: 1,
+  F: 1,
+  Cl: 1,
+  Br: 1,
+  I: 1,
+  O: 2,
+  S: 2,
+  N: 3,
+  P: 3,
+  B: 3,
+  C: 4,
+  Si: 4,
+};
+
+export function getStandardValence(element: string): number {
+  return STANDARD_VALENCE[element] ?? 4;
+}
+
+export const ATOMIC_NUMBERS: Record<string, number> = {
+  H: 1, He: 2, Li: 3, Be: 4, B: 5, C: 6, N: 7, O: 8, F: 9, Ne: 10,
+  Na: 11, Mg: 12, Al: 13, Si: 14, P: 15, S: 16, Cl: 17, Ar: 18,
+  K: 19, Ca: 20, Sc: 21, Ti: 22, V: 23, Cr: 24, Mn: 25, Fe: 26, Co: 27, Ni: 28, Cu: 29, Zn: 30,
+  Ga: 31, Ge: 32, As: 33, Se: 34, Br: 35, Kr: 36,
+  Rb: 37, Sr: 38, Y: 39, Zr: 40, Nb: 41, Mo: 42, Tc: 43, Ru: 44, Rh: 45, Pd: 46, Ag: 47, Cd: 48,
+  In: 49, Sn: 50, Sb: 51, Te: 52, I: 53, Xe: 54,
+  Cs: 55, Ba: 56, La: 57, Ce: 58, Pr: 59, Nd: 60, Pm: 61, Sm: 62, Eu: 63, Gd: 64, Tb: 65, Dy: 66,
+  Ho: 67, Er: 68, Tm: 69, Yb: 70, Lu: 71, Hf: 72, Ta: 73, W: 74, Re: 75, Os: 76, Ir: 77, Pt: 78,
+  Au: 79, Hg: 80, Tl: 81, Pb: 82, Bi: 83, Po: 84, At: 85, Rn: 86,
+  Fr: 87, Ra: 88, Ac: 89, Th: 90, Pa: 91, U: 92, Np: 93, Pu: 94, Am: 95, Cm: 96, Bk: 97, Cf: 98,
+  Es: 99, Fm: 100, Md: 101, No: 102, Lr: 103, Rf: 104, Db: 105, Sg: 106, Bh: 107, Hs: 108,
+  Mt: 109, Ds: 110, Rg: 111, Cn: 112, Nh: 113, Fl: 114, Mc: 115, Lv: 116, Ts: 117, Og: 118,
+  D: 1, // Deuterium
+  T: 1, // Tritium
+};
+
+export const ATOMIC_MASSES: Record<string, number> = {
+  H: 1.008, D: 2.014, T: 3.016, He: 4.0026, Li: 6.94, Be: 9.0122, B: 10.81, C: 12.011,
+  N: 14.007, O: 15.999, F: 18.998, Ne: 20.18, Na: 22.99, Mg: 24.305, Al: 26.982, Si: 28.085,
+  P: 30.974, S: 32.06, Cl: 35.45, Ar: 39.948, K: 39.098, Ca: 40.078, Sc: 44.956, Ti: 47.867,
+  V: 50.942, Cr: 51.996, Mn: 54.938, Fe: 55.845, Co: 58.933, Ni: 58.693, Cu: 63.546, Zn: 65.38,
+  Ga: 69.723, Ge: 72.63, As: 74.922, Se: 78.971, Br: 79.904, Kr: 83.798, Rb: 85.468, Sr: 87.62,
+  Y: 88.906, Zr: 91.224, Nb: 92.906, Mo: 95.95, Tc: 98, Ru: 101.07, Rh: 102.91, Pd: 106.42,
+  Ag: 107.87, Cd: 112.41, In: 114.82, Sn: 118.71, Sb: 121.76, Te: 127.6, I: 126.9, Xe: 131.29,
+  Cs: 132.91, Ba: 137.33, La: 138.91, Ce: 140.12, Pr: 140.91, Nd: 144.24, Pm: 145, Sm: 150.36,
+  Eu: 151.96, Gd: 157.25, Tb: 158.93, Dy: 162.5, Ho: 164.93, Er: 167.26, Tm: 168.93, Yb: 173.05,
+  Lu: 174.97, Hf: 178.49, Ta: 180.95, W: 183.84, Re: 186.21, Os: 190.23, Ir: 192.22, Pt: 195.08,
+  Au: 196.97, Hg: 200.59, Tl: 204.38, Pb: 207.2, Bi: 208.98, Po: 209, At: 210, Rn: 222,
+  Fr: 223, Ra: 226, Ac: 227, Th: 232.04, Pa: 231.04, U: 238.03, Np: 237, Pu: 244, Am: 243,
+  Cm: 247, Bk: 247, Cf: 251, Es: 252, Fm: 257, Md: 258, No: 259, Lr: 266, Rf: 267, Db: 268,
+  Sg: 269, Bh: 270, Hs: 277, Mt: 278, Ds: 281, Rg: 282, Cn: 285, Nh: 286, Fl: 289, Mc: 290,
+  Lv: 293, Ts: 294, Og: 294,
+};
+
+export const ATOMIC_NUMBER_TO_SYMBOL: Record<number, string> = Object.fromEntries(
+  Object.entries(ATOMIC_NUMBERS)
+    .filter(([sym]) => sym !== 'D' && sym !== 'T')
+    .map(([sym, num]) => [num, sym]),
+);
+
+const RAW_ELEMENTS: Array<[
+  number, string, string, number, number, number, 's' | 'p' | 'd' | 'f',
+  string, number | null, string, string, string, number, number
+]> = [
+  [1, 'H', 'Hydrogen', 1.008, 1, 1, 's', 'Nonmetal', 2.20, '1s1', '+1, -1', 'Lowest CIP priority (Z=1); Deuterium (D) outranks Protium (H) by isotope mass.', 1, 1],
+  [2, 'He', 'Helium', 4.003, 18, 1, 's', 'Noble Gas', null, '1s2', '0', 'Closed 1s2 shell; highest first ionization enthalpy in the periodic table.', 1, 18],
+  [3, 'Li', 'Lithium', 6.94, 1, 2, 's', 'Alkali Metal', 0.98, '[He] 2s1', '+1', 'Organolithium reagents (R-Li) & LiAlH4 are strong nucleophiles/reducing agents in JEE organic synthesis.', 2, 1],
+  [4, 'Be', 'Beryllium', 9.012, 2, 2, 's', 'Alkaline Earth', 1.57, '[He] 2s2', '+2', 'Forms covalent polymeric BeCl2 (sp3 in solid, sp linear in vapor); diagonal relationship with Al.', 2, 2],
+  [5, 'B', 'Boron', 10.81, 13, 2, 'p', 'Metalloid', 2.04, '[He] 2s2 2p1', '+3', 'BH3/THF executes syn-addition hydroboration-oxidation giving anti-Markovnikov alcohols.', 2, 13],
+  [6, 'C', 'Carbon', 12.011, 14, 2, 'p', 'Nonmetal', 2.55, '[He] 2s2 2p2', '-4 to +4', 'Tetravalent backbone of organic stereochemistry; sp3 (109.5°), sp2 (120°, π-bond), sp (180°, 2π).', 2, 14],
+  [7, 'N', 'Nitrogen', 14.007, 15, 2, 'p', 'Nonmetal', 3.04, '[He] 2s2 2p3', '-3 to +5', 'Chiral tertiary amines rapidly undergo Walden umbrella inversion; quaternary ammonium salts are resolvable.', 2, 15],
+  [8, 'O', 'Oxygen', 15.999, 16, 2, 'p', 'Nonmetal', 3.44, '[He] 2s2 2p4', '-2, -1', 'Outranks C & N in CIP priority (Z=8). Drives H-bonding and carbonyl π* electrophilicity.', 2, 16],
+  [9, 'F', 'Fluorine', 18.998, 17, 2, 'p', 'Halogen', 3.98, '[He] 2s2 2p5', '-1', 'Most electronegative element (3.98). Poor SN2 leaving group; strong -I inductive effect.', 2, 17],
+  [10, 'Ne', 'Neon', 20.18, 18, 2, 'p', 'Noble Gas', null, '[He] 2s2 2p6', '0', 'Complete octet; positive electron gain enthalpy.', 2, 18],
+  [11, 'Na', 'Sodium', 22.99, 1, 3, 's', 'Alkali Metal', 0.93, '[Ne] 3s1', '+1', 'Na/liquid NH3 drives Birch reduction of alkynes cleanly to trans-(E)-alkenes via radical anion anti-addition.', 3, 1],
+  [12, 'Mg', 'Magnesium', 24.305, 2, 3, 's', 'Alkaline Earth', 1.31, '[Ne] 3s2', '+2', 'Forms Grignard reagents (R-MgX) in dry ether for C-C bond formation with carbonyls and epoxides.', 3, 2],
+  [13, 'Al', 'Aluminum', 26.982, 13, 3, 'p', 'Post-Transition', 1.61, '[Ne] 3s2 3p1', '+3', 'Anhydrous AlCl3 is the classic Lewis acid catalyst in Friedel-Crafts alkylation & acylation.', 3, 13],
+  [14, 'Si', 'Silicon', 28.085, 14, 3, 'p', 'Metalloid', 1.90, '[Ne] 3s2 3p2', '+4, -4', 'dπ-pπ back-bonding makes trisilylamine N(SiH3)3 planar (sp2) unlike pyramidal N(CH3)3.', 3, 14],
+  [15, 'P', 'Phosphorus', 30.974, 15, 3, 'p', 'Nonmetal', 2.19, '[Ne] 3s2 3p3', '-3, +3, +5', 'Ph3P=CR2 drives Wittig olefination; PCl5/PBr3 convert chiral alcohols with inversion.', 3, 15],
+  [16, 'S', 'Sulfur', 32.06, 16, 3, 'p', 'Nonmetal', 2.58, '[Ne] 3s2 3p4', '-2, +4, +6', 'Z=16 outranks O (Z=8) in CIP! Sulfoxides (R1-SO-R2) are configurationally stable chiral centers.', 3, 16],
+  [17, 'Cl', 'Chlorine', 35.45, 17, 3, 'p', 'Halogen', 3.16, '[Ne] 3s2 3p5', '-1, +1, +3, +5, +7', 'Highest electron affinity in the periodic table. SOCl2 gives SNi retention (neat) or SN2 inversion (with pyridine).', 3, 17],
+  [18, 'Ar', 'Argon', 39.948, 18, 3, 'p', 'Noble Gas', null, '[Ne] 3s2 3p6', '0', 'Inert blanket gas used for air-sensitive organometallic & Grignard chemistry.', 3, 18],
+  [19, 'K', 'Potassium', 39.098, 1, 4, 's', 'Alkali Metal', 0.82, '[Ar] 4s1', '+1', 'Alc. KOH promotes E2 anti-periplanar elimination; t-BuOK favors Hofmann (less substituted) alkene.', 4, 1],
+  [20, 'Ca', 'Calcium', 40.078, 2, 4, 's', 'Alkaline Earth', 1.00, '[Ar] 4s2', '+2', 'CaC2 hydrolysis yields ethyne (acetylene); CaCO3 supports Lindlar catalyst.', 4, 2],
+  [21, 'Sc', 'Scandium', 44.956, 3, 4, 'd', 'Transition Metal', 1.36, '[Ar] 3d1 4s2', '+3', 'Shows only +3 oxidation state; Sc3+ is diamagnetic and colorless (d0).', 4, 3],
+  [22, 'Ti', 'Titanium', 47.867, 4, 4, 'd', 'Transition Metal', 1.54, '[Ar] 3d2 4s2', '+2, +3, +4', 'TiCl4 + Al(C2H5)3 forms Ziegler-Natta catalyst for stereoregular isotactic polypropylene.', 4, 4],
+  [23, 'V', 'Vanadium', 50.942, 5, 4, 'd', 'Transition Metal', 1.63, '[Ar] 3d3 4s2', '+2, +3, +4, +5', 'V2O5 catalyzes Contact Process (SO2 -> SO3) and phthalic anhydride synthesis.', 4, 5],
+  [24, 'Cr', 'Chromium', 51.996, 6, 4, 'd', 'Transition Metal', 1.66, '[Ar] 3d5 4s1', '+2, +3, +6', 'Half-filled 3d5 anomaly. PCC oxidizes 1° alcohols cleanly to aldehydes; CrO3/H2SO4 (Jones) oxidizes to acids.', 4, 6],
+  [25, 'Mn', 'Manganese', 54.938, 7, 4, 'd', 'Transition Metal', 1.55, '[Ar] 3d5 4s2', '+2, +4, +7', 'Cold dilute alkaline KMnO4 (Baeyer reagent) gives syn-dihydroxylation of alkenes (cis -> meso-diol).', 4, 7],
+  [26, 'Fe', 'Iron', 55.845, 8, 4, 'd', 'Transition Metal', 1.83, '[Ar] 3d6 4s2', '+2, +3', 'FeBr3 catalyzes electrophilic aromatic bromination; Fe/HCl reduces nitrobenzene to aniline.', 4, 8],
+  [27, 'Co', 'Cobalt', 58.933, 9, 4, 'd', 'Transition Metal', 1.88, '[Ar] 3d7 4s2', '+2, +3', 'Octahedral Co(III) complexes like [Co(en)3]3+ and cis-[Co(en)2Cl2]+ are classic JEE optical isomerism problems!', 4, 9],
+  [28, 'Ni', 'Nickel', 58.693, 10, 4, 'd', 'Transition Metal', 1.91, '[Ar] 3d8 4s2', '+2', 'Raney Ni catalyzes syn-hydrogenation of alkenes/alkynes; [Ni(CN)4]2- is square planar (dsp2), [NiCl4]2- tetrahedral (sp3).', 4, 10],
+  [29, 'Cu', 'Copper', 63.546, 11, 4, 'd', 'Transition Metal', 1.90, '[Ar] 3d10 4s1', '+1, +2', 'Fully filled 3d10 anomaly. Gilman reagent (R2CuLi) performs 1,4-conjugate addition; Cu2Cl2 drives Sandmeyer.', 4, 11],
+  [30, 'Zn', 'Zinc', 65.38, 12, 4, 'd', 'Transition Metal', 1.65, '[Ar] 3d10 4s2', '+2', 'Zn/H2O performs reductive ozonolysis; Zn-Hg/HCl is Clemmensen reduction; Zn dust reduces phenol to benzene.', 4, 12],
+  [31, 'Ga', 'Gallium', 69.723, 13, 4, 'p', 'Post-Transition', 1.81, '[Ar] 3d10 4s2 4p1', '+3', 'Atomic radius of Ga < Al due to poor shielding of 3d10 electrons (d-block contraction).', 4, 13],
+  [32, 'Ge', 'Germanium', 72.63, 14, 4, 'p', 'Metalloid', 2.01, '[Ar] 3d10 4s2 4p2', '+2, +4', 'Classic intrinsic semiconductor; +4 state more stable than +2.', 4, 14],
+  [33, 'As', 'Arsenic', 74.922, 15, 4, 'p', 'Metalloid', 2.18, '[Ar] 3d10 4s2 4p3', '-3, +3, +5', 'High inversion barrier makes chiral arsines resolvable at room temperature.', 4, 15],
+  [34, 'Se', 'Selenium', 78.971, 16, 4, 'p', 'Nonmetal', 2.55, '[Ar] 3d10 4s2 4p4', '-2, +4, +6', 'SeO2 performs allylic oxidation and oxidizes active methylenes to 1,2-dicarbonyls.', 4, 16],
+  [35, 'Br', 'Bromine', 79.904, 17, 4, 'p', 'Halogen', 2.96, '[Ar] 3d10 4s2 4p5', '-1, +1, +5', 'Br2/CCl4 adds anti across alkenes via cyclic bromonium ion (trans-2-butene -> meso-2,3-dibromobutane!).', 4, 17],
+  [36, 'Kr', 'Krypton', 83.798, 18, 4, 'p', 'Noble Gas', 3.00, '[Ar] 3d10 4s2 4p6', '0, +2', 'Forms linear KrF2 under extreme fluorination.', 4, 18],
+  [37, 'Rb', 'Rubidium', 85.468, 1, 5, 's', 'Alkali Metal', 0.82, '[Kr] 5s1', '+1', 'Forms superoxide RbO2 when burned in excess oxygen.', 5, 1],
+  [38, 'Sr', 'Strontium', 87.62, 2, 5, 's', 'Alkaline Earth', 0.95, '[Kr] 5s2', '+2', 'Imparts crimson red flame test color.', 5, 2],
+  [39, 'Y', 'Yttrium', 88.906, 3, 5, 'd', 'Transition Metal', 1.22, '[Kr] 4d1 5s2', '+3', 'Closely resembles heavy lanthanoids in ionic radius and +3 chemistry.', 5, 3],
+  [40, 'Zr', 'Zirconium', 91.224, 4, 5, 'd', 'Transition Metal', 1.33, '[Kr] 4d2 5s2', '+4', 'Zr and Hf have nearly identical radii due to lanthanoid contraction (classic JEE inorganic question).', 5, 4],
+  [41, 'Nb', 'Niobium', 92.906, 5, 5, 'd', 'Transition Metal', 1.60, '[Kr] 4d4 5s1', '+5', 'Paired with Ta as chemical twins from lanthanoid contraction.', 5, 5],
+  [42, 'Mo', 'Molybdenum', 95.95, 6, 5, 'd', 'Transition Metal', 2.16, '[Kr] 4d5 5s1', '+4, +6', 'Promoter in Haber-Bosch ammonia synthesis and cofactor in nitrogenase.', 5, 6],
+  [43, 'Tc', 'Technetium', 98, 7, 5, 'd', 'Transition Metal', 1.90, '[Kr] 4d5 5s2', '+4, +7', 'Lightest radioactive element with no stable isotopes.', 5, 7],
+  [44, 'Ru', 'Ruthenium', 101.07, 8, 5, 'd', 'Transition Metal', 2.20, '[Kr] 4d7 5s1', '+3, +4, +8', 'Grubbs Ru-carbene catalyst drives alkene metathesis.', 5, 8],
+  [45, 'Rh', 'Rhodium', 102.91, 9, 5, 'd', 'Transition Metal', 2.28, '[Kr] 4d8 5s1', '+1, +3', 'Wilkinson catalyst RhCl(PPh3)3 executes selective homogeneous syn-hydrogenation of less-hindered alkenes.', 5, 9],
+  [46, 'Pd', 'Palladium', 106.42, 10, 5, 'd', 'Transition Metal', 2.20, '[Kr] 4d10', '0, +2', 'Lindlar catalyst (Pd/BaSO4 + quinoline) stops alkyne reduction cleanly at cis-(Z)-alkene (syn-addition)!', 5, 10],
+  [47, 'Ag', 'Silver', 107.87, 11, 5, 'd', 'Transition Metal', 1.93, '[Kr] 4d10 5s1', '+1', 'Tollens reagent [Ag(NH3)2]+ oxidizes aldehydes (silver mirror test); Ag2O drives Hoffmann elimination.', 5, 11],
+  [48, 'Cd', 'Cadmium', 112.41, 12, 5, 'd', 'Transition Metal', 1.69, '[Kr] 4d10 5s2', '+2', 'R2Cd reacts selectively with acid chlorides to stop at ketones.', 5, 12],
+  [49, 'In', 'Indium', 114.82, 13, 5, 'p', 'Post-Transition', 1.78, '[Kr] 4d10 5s2 5p1', '+1, +3', 'Shows increasing inert-pair effect down Group 13.', 5, 13],
+  [50, 'Sn', 'Tin', 118.71, 14, 5, 'p', 'Post-Transition', 1.96, '[Kr] 4d10 5s2 5p2', '+2, +4', 'SnCl2/HCl performs Stephen reduction of nitriles to aldehydes.', 5, 14],
+  [51, 'Sb', 'Antimony', 121.76, 15, 5, 'p', 'Metalloid', 2.05, '[Kr] 4d10 5s2 5p3', '-3, +3, +5', 'SbF5 + HF forms superacid (magic acid) stabilizing carbocations.', 5, 15],
+  [52, 'Te', 'Tellurium', 127.6, 16, 5, 'p', 'Metalloid', 2.10, '[Kr] 4d10 5s2 5p4', '-2, +4, +6', 'Chalogen metalloid; forms TeF6 octahedral fluoride.', 5, 16],
+  [53, 'I', 'Iodine', 126.9, 17, 5, 'p', 'Halogen', 2.66, '[Kr] 4d10 5s2 5p5', '-1, +1, +5, +7', 'Highest CIP priority among common halogens (Z=53). Best SN2 leaving group; I2/NaOH drives Iodoform test.', 5, 17],
+  [54, 'Xe', 'Xenon', 131.29, 18, 5, 'p', 'Noble Gas', 2.60, '[Kr] 4d10 5s2 5p6', '0, +2, +4, +6', 'Classic VSEPR JEE exam favorite: XeF2 (linear), XeF4 (square planar), XeF6 (distorted octahedral).', 5, 18],
+  [55, 'Cs', 'Cesium', 132.91, 1, 6, 's', 'Alkali Metal', 0.79, '[Xe] 6s1', '+1', 'Most electropositive stable metal; lowest ionization enthalpy.', 6, 1],
+  [56, 'Ba', 'Barium', 137.33, 2, 6, 's', 'Alkaline Earth', 0.89, '[Xe] 6s2', '+2', 'BaSO4 is the support for Rosenmund & Lindlar Pd catalysts; apple-green flame.', 6, 2],
+  [57, 'La', 'Lanthanum', 138.91, 3, 6, 'd', 'Lanthanoid', 1.10, '[Xe] 5d1 6s2', '+3', 'Head of the lanthanoid series; +3 is the universal characteristic oxidation state.', 9, 4],
+  [58, 'Ce', 'Cerium', 140.12, 3, 6, 'f', 'Lanthanoid', 1.12, '[Xe] 4f1 5d1 6s2', '+3, +4', 'Ce4+ (4f0 noble-gas core) is a strong analytical oxidizing agent in JEE inorganic.', 9, 5],
+  [59, 'Pr', 'Praseodymium', 140.91, 3, 6, 'f', 'Lanthanoid', 1.13, '[Xe] 4f3 6s2', '+3, +4', '4f electrons exhibit poor shielding driving steady lanthanoid contraction.', 9, 6],
+  [60, 'Nd', 'Neodymium', 144.24, 3, 6, 'f', 'Lanthanoid', 1.14, '[Xe] 4f4 6s2', '+3', 'Used in high-strength Nd2Fe14B magnets and laser crystals.', 9, 7],
+  [61, 'Pm', 'Promethium', 145, 3, 6, 'f', 'Lanthanoid', 1.13, '[Xe] 4f5 6s2', '+3', 'Only radioactive lanthanoid in the 4f series.', 9, 8],
+  [62, 'Sm', 'Samarium', 150.36, 3, 6, 'f', 'Lanthanoid', 1.17, '[Xe] 4f6 6s2', '+2, +3', 'SmI2 is a versatile single-electron transfer reducing reagent.', 9, 9],
+  [63, 'Eu', 'Europium', 151.96, 3, 6, 'f', 'Lanthanoid', 1.20, '[Xe] 4f7 6s2', '+2, +3', 'Eu2+ attains stable half-filled 4f7 configuration, making it a strong reducing agent.', 9, 10],
+  [64, 'Gd', 'Gadolinium', 157.25, 3, 6, 'f', 'Lanthanoid', 1.20, '[Xe] 4f7 5d1 6s2', '+3', 'Half-filled 4f7 stability forces the extra electron into 5d1; high paramagnetism (7 unpaired e-).', 9, 11],
+  [65, 'Tb', 'Terbium', 158.93, 3, 6, 'f', 'Lanthanoid', 1.20, '[Xe] 4f9 6s2', '+3, +4', 'Tb4+ achieves half-filled 4f7 configuration.', 9, 12],
+  [66, 'Dy', 'Dysprosium', 162.5, 3, 6, 'f', 'Lanthanoid', 1.22, '[Xe] 4f10 6s2', '+3', 'Very high magnetic susceptibility among 4f metals.', 9, 13],
+  [67, 'Ho', 'Holmium', 164.93, 3, 6, 'f', 'Lanthanoid', 1.23, '[Xe] 4f11 6s2', '+3', 'Highest magnetic moment of any naturally occurring element.', 9, 14],
+  [68, 'Er', 'Erbium', 167.26, 3, 6, 'f', 'Lanthanoid', 1.24, '[Xe] 4f12 6s2', '+3', 'Pink Er3+ ions used in fiber-optic optical amplifiers.', 9, 15],
+  [69, 'Tm', 'Thulium', 168.93, 3, 6, 'f', 'Lanthanoid', 1.25, '[Xe] 4f13 6s2', '+2, +3', 'Least abundant non-radioactive rare-earth element.', 9, 16],
+  [70, 'Yb', 'Ytterbium', 173.05, 3, 6, 'f', 'Lanthanoid', 1.10, '[Xe] 4f14 6s2', '+2, +3', 'Yb2+ has stable completely filled 4f14 configuration.', 9, 17],
+  [71, 'Lu', 'Lutetium', 174.97, 3, 6, 'f', 'Lanthanoid', 1.27, '[Xe] 4f14 5d1 6s2', '+3', 'Smallest lanthanoid ion (Lu3+); Lu(OH)3 is the least basic lanthanoid hydroxide.', 9, 18],
+  [72, 'Hf', 'Hafnium', 178.49, 4, 6, 'd', 'Transition Metal', 1.30, '[Xe] 4f14 5d2 6s2', '+4', 'Post-lanthanoid contraction gives Hf nearly identical covalent radius to Zr (144 pm vs 145 pm).', 6, 4],
+  [73, 'Ta', 'Tantalum', 180.95, 5, 6, 'd', 'Transition Metal', 1.50, '[Xe] 4f14 5d3 6s2', '+5', 'Chemically twin to Nb due to lanthanoid contraction.', 6, 5],
+  [74, 'W', 'Tungsten', 183.84, 6, 6, 'd', 'Transition Metal', 2.36, '[Xe] 4f14 5d4 6s2', '+4, +6', 'Highest melting point of all metals (3422 °C) from strong d-orbital metallic bonding.', 6, 6],
+  [75, 'Re', 'Rhenium', 186.21, 7, 6, 'd', 'Transition Metal', 1.90, '[Xe] 4f14 5d5 6s2', '+4, +7', 'Forms quadruple metal-metal bond in [Re2Cl8]2-.', 6, 7],
+  [76, 'Os', 'Osmium', 190.23, 8, 6, 'd', 'Transition Metal', 2.20, '[Xe] 4f14 5d6 6s2', '+4, +8', 'OsO4 / NaHSO3 executes clean syn-dihydroxylation of alkenes via cyclic osmate ester (cis -> meso, trans -> racemic)!', 6, 8],
+  [77, 'Ir', 'Iridium', 192.22, 9, 6, 'd', 'Transition Metal', 2.20, '[Xe] 4f14 5d7 6s2', '+3, +4', 'Forms Vaska complex IrCl(CO)(PPh3)2 for oxidative addition studies.', 6, 9],
+  [78, 'Pt', 'Platinum', 195.08, 10, 6, 'd', 'Transition Metal', 2.28, '[Xe] 4f14 5d9 6s1', '+2, +4', 'cis-[Pt(NH3)2Cl2] (Cisplatin) is a classic square-planar geometrical isomer in JEE coordination chemistry!', 6, 10],
+  [79, 'Au', 'Gold', 196.97, 11, 6, 'd', 'Transition Metal', 2.54, '[Xe] 4f14 5d10 6s1', '+1, +3', 'Relativistic 6s contraction explains gold yellow color and high electronegativity.', 6, 11],
+  [80, 'Hg', 'Mercury', 200.59, 12, 6, 'd', 'Transition Metal', 2.00, '[Xe] 4f14 5d10 6s2', '+1, +2', 'Hg(OAc)2/H2O + NaBH4 (oxymercuration-demercuration) gives Markovnikov alcohols with NO carbocation rearrangement!', 6, 12],
+  [81, 'Tl', 'Thallium', 204.38, 13, 6, 'p', 'Post-Transition', 1.62, '[Xe] 4f14 5d10 6s2 6p1', '+1, +3', 'Strong inert pair effect makes Tl+ far more stable than Tl3+.', 6, 13],
+  [82, 'Pb', 'Lead', 207.2, 14, 6, 'p', 'Post-Transition', 2.33, '[Xe] 4f14 5d10 6s2 6p2', '+2, +4', 'Pb(OAc)4 cleaves 1,2-diols oxidatively; Pb2+ is more stable than Pb4+ (inert pair effect).', 6, 14],
+  [83, 'Bi', 'Bismuth', 208.98, 15, 6, 'p', 'Post-Transition', 2.02, '[Xe] 4f14 5d10 6s2 6p3', '+3, +5', 'Bi5+ (NaBiO3) is an extremely powerful oxidizer due to inert pair effect.', 6, 15],
+  [84, 'Po', 'Polonium', 209, 16, 6, 'p', 'Metalloid', 2.00, '[Xe] 4f14 5d10 6s2 6p4', '+2, +4', 'Radioactive chalcogen; simple cubic crystal lattice.', 6, 16],
+  [85, 'At', 'Astatine', 210, 17, 6, 'p', 'Halogen', 2.20, '[Xe] 4f14 5d10 6s2 6p5', '-1, +1', 'Heaviest naturally occurring radioactive halogen.', 6, 17],
+  [86, 'Rn', 'Radon', 222, 18, 6, 'p', 'Noble Gas', null, '[Xe] 4f14 5d10 6s2 6p6', '0', 'Radioactive noble gas formed in uranium decay series.', 6, 18],
+  [87, 'Fr', 'Francium', 223, 1, 7, 's', 'Alkali Metal', 0.70, '[Rn] 7s1', '+1', 'Highly radioactive alkali metal.', 7, 1],
+  [88, 'Ra', 'Radium', 226, 2, 7, 's', 'Alkaline Earth', 0.90, '[Rn] 7s2', '+2', 'Radioactive Group 2 element discovered by Marie & Pierre Curie.', 7, 2],
+  [89, 'Ac', 'Actinium', 227, 3, 7, 'd', 'Actinoid', 1.10, '[Rn] 6d1 7s2', '+3', 'Head of the 5f actinoid series.', 10, 4],
+  [90, 'Th', 'Thorium', 232.04, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 6d2 7s2', '+4', 'Stable +4 oxidation state; fertile nuclear fuel.', 10, 5],
+  [91, 'Pa', 'Protactinium', 231.04, 3, 7, 'f', 'Actinoid', 1.50, '[Rn] 5f2 6d1 7s2', '+4, +5', '5f, 6d, and 7s energies are closely spaced, enabling multiple oxidation states.', 10, 6],
+  [92, 'U', 'Uranium', 238.03, 3, 7, 'f', 'Actinoid', 1.38, '[Rn] 5f3 6d1 7s2', '+3, +4, +5, +6', 'Exhibits wide range of oxidation states up to +6 (UO2 2+ uranyl ion); stronger actinoid contraction.', 10, 7],
+  [93, 'Np', 'Neptunium', 237, 3, 7, 'f', 'Actinoid', 1.36, '[Rn] 5f4 6d1 7s2', '+3 to +7', 'Maximum oxidation state +7 in the actinoid series (along with Pu).', 10, 8],
+  [94, 'Pu', 'Plutonium', 244, 3, 7, 'f', 'Actinoid', 1.28, '[Rn] 5f6 7s2', '+3 to +7', 'Shows rich redox chemistry from +3 to +7 in aqueous solution.', 10, 9],
+  [95, 'Am', 'Americium', 243, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f7 7s2', '+3, +4, +5, +6', 'Half-filled 5f7 configuration.', 10, 10],
+  [96, 'Cm', 'Curium', 247, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f7 6d1 7s2', '+3, +4', 'Analogous to Gd with half-filled 5f7 + 6d1 configuration.', 10, 11],
+  [97, 'Bk', 'Berkelium', 247, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f9 7s2', '+3, +4', 'Transuranic actinoid.', 10, 12],
+  [98, 'Cf', 'Californium', 251, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f10 7s2', '+3', 'Strong neutron emitter.', 10, 13],
+  [99, 'Es', 'Einsteinium', 252, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f11 7s2', '+3', 'Synthetic heavy actinoid.', 10, 14],
+  [100, 'Fm', 'Fermium', 257, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f12 7s2', '+3', 'Synthetic heavy actinoid.', 10, 15],
+  [101, 'Md', 'Mendelevium', 258, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f13 7s2', '+2, +3', 'Named after Dmitri Mendeleev.', 10, 16],
+  [102, 'No', 'Nobelium', 259, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f14 7s2', '+2, +3', 'No2+ (5f14) is uniquely more stable than No3+ in solution.', 10, 17],
+  [103, 'Lr', 'Lawrencium', 266, 3, 7, 'f', 'Actinoid', 1.30, '[Rn] 5f14 7s2 7p1', '+3', 'Final member of the actinoid series.', 10, 18],
+];
+
+export const PERIODIC_ELEMENTS: PeriodicElement[] = RAW_ELEMENTS.map((e) => ({
+  number: e[0],
+  symbol: e[1],
+  name: e[2],
+  mass: e[3],
+  group: e[4],
+  period: e[5],
+  block: e[6],
+  category: e[7],
+  electronegativity: e[8],
+  electronConfig: e[9],
+  oxidationStates: e[10],
+  jeeNote: e[11],
+  row: e[12],
+  col: e[13],
+}));
+
+export const BLOCK_COLORS: Record<'s' | 'p' | 'd' | 'f', string> = {
+  s: '#FB7185',
+  p: '#38BDF8',
+  d: '#FBBF24',
+  f: '#A78BFA',
+};

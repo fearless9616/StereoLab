@@ -1,0 +1,62 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLoginLog(data) {
+      return data.keys().hasAll(['uid', 'email', 'loginTime', 'userAgent', 'city', 'country'])
+        && data.keys().hasOnly(['uid', 'email', 'loginTime', 'userAgent', 'city', 'country'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string
+        && data.email == request.auth.token.email
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.loginTime is timestamp
+        && data.loginTime == request.time
+        && data.userAgent is string
+        && data.userAgent.size() >= 1
+        && data.userAgent.size() <= 512
+        && data.city is string
+        && data.city.size() <= 120
+        && data.country is string
+        && data.country.size() <= 120;
+    }
+
+    // Append-only login analytics collection (PII isolated strictly to owner)
+    match /login_logs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && existing().uid == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().uid == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(logId) && isValidLoginLog(incoming());
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

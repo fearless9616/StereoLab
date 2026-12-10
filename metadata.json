@@ -1,0 +1,6 @@
+{
+  "name": "StereoLab 3D",
+  "description": "Interactive 3D organic chemistry, orbital visualization, stereochemistry, isomerism explorer, and JEE Advanced study studio.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
