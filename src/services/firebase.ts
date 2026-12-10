@@ -23,15 +23,9 @@ const firestoreDatabaseId =
 export const db = getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);
 
-export const DRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
-
+// Standard Firebase Auth Google Sign-In only (openid, email, profile — no Drive/Workspace scopes)
 const provider = new GoogleAuthProvider();
-provider.addScope(DRIVE_APPDATA_SCOPE);
 provider.setCustomParameters({ prompt: 'select_account' });
-
-// Strictly in-memory OAuth access token cache (never stored in localStorage/sessionStorage)
-let cachedDriveAccessToken: string | null = null;
-let isSigningIn = false;
 
 export enum OperationType {
   CREATE = 'create',
@@ -100,26 +94,9 @@ if (typeof window !== 'undefined') {
   void testFirestoreConnection();
 }
 
-export function getCachedDriveToken(): string | null {
-  return cachedDriveAccessToken;
-}
-
-export function clearCachedDriveToken(): void {
-  cachedDriveAccessToken = null;
-}
-
-export function subscribeAuthState(
-  callback: (user: User | null, hasDriveToken: boolean) => void,
-) {
+export function subscribeAuthState(callback: (user: User | null) => void) {
   return onAuthStateChanged(auth, (user) => {
-    if (!user) {
-      cachedDriveAccessToken = null;
-      callback(null, false);
-      return;
-    }
-    if (!isSigningIn) {
-      callback(user, Boolean(cachedDriveAccessToken));
-    }
+    callback(user);
   });
 }
 
@@ -163,7 +140,6 @@ async function recordLoginAnalytics(user: User): Promise<void> {
       country: location.country,
     });
   } catch (error) {
-    // Log structured Firestore error without breaking sign-in UX
     try {
       handleFirestoreError(error, OperationType.CREATE, path);
     } catch {
@@ -172,29 +148,13 @@ async function recordLoginAnalytics(user: User): Promise<void> {
   }
 }
 
-export async function signInWithGoogleDrive(): Promise<{
-  user: User;
-  accessToken: string | null;
-}> {
-  isSigningIn = true;
-  try {
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    cachedDriveAccessToken = credential?.accessToken ?? null;
-
-    // Fire-and-forget login analytics log to Firestore login_logs collection
-    void recordLoginAnalytics(result.user);
-
-    return {
-      user: result.user,
-      accessToken: cachedDriveAccessToken,
-    };
-  } finally {
-    isSigningIn = false;
-  }
+export async function signInWithGoogle(): Promise<User> {
+  const result = await signInWithPopup(auth, provider);
+  // Fire-and-forget login analytics log to Firestore login_logs collection
+  void recordLoginAnalytics(result.user);
+  return result.user;
 }
 
 export async function signOutUser(): Promise<void> {
-  cachedDriveAccessToken = null;
   await signOut(auth);
 }

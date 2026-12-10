@@ -38,7 +38,7 @@ interface HomeWorkspaceProps {
   onNavigate: (module: AppModule) => void;
   onOpenInLab: (mol: Molecule3D) => void;
   onQuickPubChemSearch: (query: string) => void;
-  onJumpToToolkitTool: (tool: 'newman' | 'flashcards' | 'quiz') => void;
+  onJumpToToolkitTool: (tool: 'chair' | 'newman' | 'flashcards' | 'quiz') => void;
 }
 
 const SPOTLIGHT_PRESETS = [
@@ -425,7 +425,7 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => onJumpToToolkitTool('newman')}
+                  onClick={() => onJumpToToolkitTool('chair')}
                   className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-sky-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -434,10 +434,10 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                     </div>
                     <div className="min-w-0">
                       <p className="font-display text-xs font-bold text-[var(--text-primary)]">
-                        Newman & Potential Energy Lab
+                        Cyclohexane Chair-Flip & Newman Lab
                       </p>
                       <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                        0°–360° dihedral rotation with live kJ/mol curve
+                        Animated chair flip, axial/equatorial toggle & kJ/mol curves
                       </p>
                     </div>
                   </div>

@@ -18,8 +18,7 @@ export interface LocalStudySnapshot {
   molecules: Molecule3D[];
   scans: SavedScanRecord[];
   quizStats: QuizStats;
-  lastBackedUpAt: string | null;
-  autoBackupEnabled: boolean;
+  lastExportedAt: string | null;
 }
 
 export const DEFAULT_QUIZ_STATS: QuizStats = {
@@ -63,8 +62,7 @@ function readLocalStorageFallback(): LocalStudySnapshot {
         molecules: Array.isArray(parsed.molecules) ? parsed.molecules : [],
         scans: Array.isArray(parsed.scans) ? parsed.scans : [],
         quizStats: parsed.quizStats ?? { ...DEFAULT_QUIZ_STATS },
-        lastBackedUpAt: parsed.lastBackedUpAt ?? null,
-        autoBackupEnabled: parsed.autoBackupEnabled !== false,
+        lastExportedAt: parsed.lastExportedAt ?? parsed.lastBackedUpAt ?? null,
       };
     }
   } catch {
@@ -74,8 +72,7 @@ function readLocalStorageFallback(): LocalStudySnapshot {
     molecules: [],
     scans: [],
     quizStats: { ...DEFAULT_QUIZ_STATS },
-    lastBackedUpAt: null,
-    autoBackupEnabled: true,
+    lastExportedAt: null,
   };
 }
 
@@ -117,13 +114,13 @@ async function putMetaValue<T>(db: IDBDatabase, key: string, value: T): Promise<
 export async function loadLocalStudyData(): Promise<LocalStudySnapshot> {
   try {
     const db = await openDatabase();
-    const [molecules, scans, quizStats, lastBackedUpAt, autoBackupEnabled] =
+    const [molecules, scans, quizStats, lastExportedAt, legacyLastBackedUpAt] =
       await Promise.all([
         getAllFromStore<Molecule3D>(db, STORE_MOLECULES),
         getAllFromStore<SavedScanRecord>(db, STORE_SCANS),
         getMetaValue<QuizStats>(db, 'quizStats'),
+        getMetaValue<string | null>(db, 'lastExportedAt'),
         getMetaValue<string | null>(db, 'lastBackedUpAt'),
-        getMetaValue<boolean>(db, 'autoBackupEnabled'),
       ]);
     db.close();
 
@@ -134,8 +131,7 @@ export async function loadLocalStudyData(): Promise<LocalStudySnapshot> {
       molecules,
       scans,
       quizStats: quizStats ?? { ...DEFAULT_QUIZ_STATS },
-      lastBackedUpAt: lastBackedUpAt ?? null,
-      autoBackupEnabled: autoBackupEnabled !== false,
+      lastExportedAt: lastExportedAt ?? legacyLastBackedUpAt ?? null,
     };
   } catch {
     return readLocalStorageFallback();
@@ -235,25 +231,14 @@ export async function saveQuizStatsLocal(stats: QuizStats): Promise<void> {
   }
 }
 
-export async function saveBackupMetaLocal(
-  lastBackedUpAt: string | null,
-  autoBackupEnabled?: boolean,
-): Promise<void> {
+export async function saveLastExportedAtLocal(lastExportedAt: string): Promise<void> {
   try {
     const db = await openDatabase();
-    if (lastBackedUpAt !== undefined) {
-      await putMetaValue(db, 'lastBackedUpAt', lastBackedUpAt);
-    }
-    if (autoBackupEnabled !== undefined) {
-      await putMetaValue(db, 'autoBackupEnabled', autoBackupEnabled);
-    }
+    await putMetaValue(db, 'lastExportedAt', lastExportedAt);
     db.close();
   } catch {
     const snap = readLocalStorageFallback();
-    snap.lastBackedUpAt = lastBackedUpAt;
-    if (autoBackupEnabled !== undefined) {
-      snap.autoBackupEnabled = autoBackupEnabled;
-    }
+    snap.lastExportedAt = lastExportedAt;
     writeLocalStorageFallback(snap);
   }
 }
@@ -336,4 +321,52 @@ export function parseBackupJson(rawText: string): StereoLabBackupPayload {
           }
         : { ...DEFAULT_QUIZ_STATS },
   };
+}
+
+function triggerFileDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Exports a portable JSON backup using the Web Share API (allowing users to save
+ * directly to Google Drive, Gmail, or Files on supported devices), falling back
+ * cleanly to a standard browser download when file sharing is unsupported.
+ */
+export async function exportBackupWithWebShare(
+  payload: StereoLabBackupPayload,
+  preferShare: boolean,
+): Promise<{ status: 'shared' | 'downloaded' | 'cancelled'; filename: string }> {
+  const filename = `stereolab-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const jsonText = JSON.stringify(payload, null, 2);
+  const blob = new Blob([jsonText], { type: 'application/json' });
+
+  if (preferShare && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const file = new File([blob], filename, { type: 'application/json' });
+      const canShareFiles =
+        typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : false;
+
+      if (canShareFiles) {
+        await navigator.share({
+          title: 'StereoLab 3D Study Backup',
+          text: `StereoLab 3D backup (${payload.molecules.length} molecules, ${payload.scans.length} scans). Save to Google Drive, Gmail, or local storage.`,
+          files: [file],
+        });
+        return { status: 'shared', filename };
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return { status: 'cancelled', filename };
+      }
+      // Fall through to direct download if Web Share rejects in this browser/iframe
+    }
+  }
+
+  triggerFileDownload(blob, filename);
+  return { status: 'downloaded', filename };
 }

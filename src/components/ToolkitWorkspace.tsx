@@ -17,6 +17,7 @@ import {
   Trophy,
   X,
   XCircle,
+  Hexagon,
 } from 'lucide-react';
 import type {
   Molecule3D,
@@ -41,15 +42,17 @@ import {
 import { REAGENT_FLASHCARDS } from '../data/jeeSyllabus';
 import { ALL_PRESET_MAP } from '../chemistry/presets';
 import { MolecularViewport3D } from './MolecularViewport3D';
+import { CyclohexaneChairWidget } from './CyclohexaneChairWidget';
 
 export type ToolkitToolId =
+  | 'chair'
+  | 'newman'
+  | 'quiz'
+  | 'flashcards'
+  | 'cip'
   | 'periodic'
   | 'mw'
   | 'dbe'
-  | 'newman'
-  | 'cip'
-  | 'quiz'
-  | 'flashcards'
   | 'reactions';
 
 interface ToolkitWorkspaceProps {
@@ -68,6 +71,7 @@ const TOOLS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { id: 'chair', label: 'Chair Flip (C₆H₁₂)', icon: Hexagon },
   { id: 'newman', label: 'Newman & Energy', icon: Activity },
   { id: 'quiz', label: '3D Stereo Quiz', icon: Trophy },
   { id: 'flashcards', label: 'Reagent Cards', icon: Sparkles },
@@ -88,7 +92,7 @@ export const ToolkitWorkspace: React.FC<ToolkitWorkspaceProps> = ({
   initialTool,
   onConsumeInitialTool,
 }) => {
-  const [activeTool, setActiveTool] = useState<ToolkitToolId>('newman');
+  const [activeTool, setActiveTool] = useState<ToolkitToolId>('chair');
 
   useEffect(() => {
     if (initialTool) {
@@ -312,7 +316,7 @@ export const ToolkitWorkspace: React.FC<ToolkitWorkspaceProps> = ({
               JEE Advanced Chemistry Toolkit
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Newman energy lab, 3D stereochemistry quiz, reagent flashcards, CIP trainer, periodic table & calculators.
+              Cyclohexane chair-flip & axial/equatorial lab, Newman energy curve, 3D stereochemistry quiz, reagent flashcards & calculators.
             </p>
           </div>
           <div className="text-xs font-mono-tabular text-[var(--text-secondary)]">
@@ -357,7 +361,10 @@ export const ToolkitWorkspace: React.FC<ToolkitWorkspaceProps> = ({
 
       {/* Tool Body */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        {/* ==================== NEW TOOL: NEWMAN PROJECTION & POTENTIAL ENERGY LAB ==================== */}
+        {/* ==================== CYCLOHEXANE CHAIR-FLIP & AXIAL/EQUATORIAL LAB ==================== */}
+        {activeTool === 'chair' && <CyclohexaneChairWidget />}
+
+        {/* ==================== NEWMAN PROJECTION & POTENTIAL ENERGY LAB ==================== */}
         {activeTool === 'newman' && (
           <div className="max-w-5xl mx-auto space-y-5">
             <div className="ios-card p-5 flex flex-wrap items-center justify-between gap-3">

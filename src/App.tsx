@@ -1,17 +1,16 @@
-import React, { Component, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Component, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Atom,
   BookOpen,
-  Cloud,
-  CloudDownload,
   FlaskConical,
   GraduationCap,
+  HardDrive,
   Home,
   Moon,
   ScanLine,
+  ShieldCheck,
   Sun,
-  X,
 } from 'lucide-react';
 import type {
   AppModule,
@@ -22,8 +21,7 @@ import type {
 } from './types/chemistry';
 import { LACTIC_ACID_R } from './chemistry/presets';
 import {
-  getCachedDriveToken,
-  signInWithGoogleDrive,
+  signInWithGoogle,
   signOutUser,
   subscribeAuthState,
 } from './services/firebase';
@@ -32,20 +30,15 @@ import {
   DEFAULT_QUIZ_STATS,
   deleteMoleculeLocal,
   deleteScanLocal,
+  exportBackupWithWebShare,
   loadLocalStudyData,
   parseBackupJson,
   replaceAllLocalData,
-  saveBackupMetaLocal,
+  saveLastExportedAtLocal,
   saveMoleculeLocal,
   saveQuizStatsLocal,
   saveScanLocal,
 } from './services/storage';
-import {
-  checkCloudBackup,
-  DriveTokenExpiredError,
-  uploadCloudBackup,
-  type DriveBackupSummary,
-} from './services/driveBackup';
 import { HomeWorkspace } from './components/HomeWorkspace';
 import { LabWorkspace } from './components/LabWorkspace';
 import { IsomersWorkspace } from './components/IsomersWorkspace';
@@ -163,36 +156,25 @@ export default function App() {
   const [savedMolecules, setSavedMolecules] = useState<Molecule3D[]>([]);
   const [savedScans, setSavedScans] = useState<SavedScanRecord[]>([]);
   const [quizStats, setQuizStats] = useState<QuizStats>(DEFAULT_QUIZ_STATS);
-  const [lastBackedUpAt, setLastBackedUpAt] = useState<string | null>(null);
-  const [autoBackupEnabled, setAutoBackupEnabled] = useState(true);
+  const [lastExportedAt, setLastExportedAt] = useState<string | null>(null);
 
-  // Auth & Google Drive Backup state
+  // Standard Firebase Auth state (openid, email, profile only)
   const [user, setUser] = useState<User | null>(null);
-  const [hasDriveToken, setHasDriveToken] = useState(false);
-  const [tokenExpired, setTokenExpired] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [backupBusy, setBackupBusy] = useState(false);
-  const [backupStatusMessage, setBackupStatusMessage] = useState<string | null>(null);
-  const [availableRestorePrompt, setAvailableRestorePrompt] =
-    useState<DriveBackupSummary | null>(null);
 
-  const debounceTimerRef = useRef<number | null>(null);
   const latestDataRef = useRef({
     molecules: savedMolecules,
     scans: savedScans,
     quizStats,
-    lastBackedUpAt,
-    autoBackupEnabled,
+    lastExportedAt,
   });
   latestDataRef.current = {
     molecules: savedMolecules,
     scans: savedScans,
     quizStats,
-    lastBackedUpAt,
-    autoBackupEnabled,
+    lastExportedAt,
   };
 
   useEffect(() => {
@@ -200,17 +182,14 @@ export default function App() {
       setSavedMolecules(snap.molecules);
       setSavedScans(snap.scans);
       setQuizStats(snap.quizStats);
-      setLastBackedUpAt(snap.lastBackedUpAt);
-      setAutoBackupEnabled(snap.autoBackupEnabled);
+      setLastExportedAt(snap.lastExportedAt);
     });
 
-    const unsub = subscribeAuthState((u, hasToken) => {
+    const unsub = subscribeAuthState((u) => {
       setUser(u);
-      setHasDriveToken(hasToken);
     });
     return () => {
       unsub();
-      if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
     };
   }, []);
 
@@ -242,48 +221,6 @@ export default function App() {
     });
   };
 
-  const scheduleDriveAutoBackup = useCallback(
-    (override?: {
-      molecules?: Molecule3D[];
-      scans?: SavedScanRecord[];
-      quizStats?: QuizStats;
-    }) => {
-      if (!latestDataRef.current.autoBackupEnabled || !getCachedDriveToken()) return;
-      if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
-
-      debounceTimerRef.current = window.setTimeout(async () => {
-        try {
-          setBackupBusy(true);
-          const payload = buildBackupPayload({
-            molecules: override?.molecules ?? latestDataRef.current.molecules,
-            scans: override?.scans ?? latestDataRef.current.scans,
-            quizStats: override?.quizStats ?? latestDataRef.current.quizStats,
-            lastBackedUpAt: latestDataRef.current.lastBackedUpAt,
-            autoBackupEnabled: latestDataRef.current.autoBackupEnabled,
-          });
-          const res = await uploadCloudBackup(payload);
-          setLastBackedUpAt(res.backedUpAt);
-          setTokenExpired(false);
-          setBackupStatusMessage('Synced to Google Drive appDataFolder');
-          await saveBackupMetaLocal(res.backedUpAt);
-        } catch (err) {
-          if (err instanceof DriveTokenExpiredError) {
-            setHasDriveToken(false);
-            setTokenExpired(true);
-            setBackupStatusMessage(err.message);
-          } else {
-            setBackupStatusMessage(
-              err instanceof Error ? err.message : 'Auto-backup failed.',
-            );
-          }
-        } finally {
-          setBackupBusy(false);
-        }
-      }, 1800);
-    },
-    [],
-  );
-
   const handleChangeMolecule = (next: Molecule3D, pushHistory = true) => {
     if (!pushHistory) {
       setHistory((prev) => {
@@ -306,65 +243,37 @@ export default function App() {
     await saveMoleculeLocal(mol);
     const updated = await loadLocalStudyData();
     setSavedMolecules(updated.molecules);
-    scheduleDriveAutoBackup({ molecules: updated.molecules });
   };
 
   const handleDeleteMolecule = async (id: string) => {
     await deleteMoleculeLocal(id);
     const updated = await loadLocalStudyData();
     setSavedMolecules(updated.molecules);
-    scheduleDriveAutoBackup({ molecules: updated.molecules });
   };
 
   const handleSaveScan = async (scan: SavedScanRecord) => {
     await saveScanLocal(scan);
     const updated = await loadLocalStudyData();
     setSavedScans(updated.scans);
-    scheduleDriveAutoBackup({ scans: updated.scans });
   };
 
   const handleDeleteScan = async (id: string) => {
     await deleteScanLocal(id);
     const updated = await loadLocalStudyData();
     setSavedScans(updated.scans);
-    scheduleDriveAutoBackup({ scans: updated.scans });
   };
 
   const handleUpdateQuizStats = async (nextStats: QuizStats) => {
     setQuizStats(nextStats);
     await saveQuizStatsLocal(nextStats);
-    scheduleDriveAutoBackup({ quizStats: nextStats });
   };
 
   const handleGoogleSignIn = async () => {
     setAuthLoading(true);
     setAuthError(null);
     try {
-      const { user: signedInUser, accessToken } = await signInWithGoogleDrive();
+      const signedInUser = await signInWithGoogle();
       setUser(signedInUser);
-      setHasDriveToken(Boolean(accessToken));
-      setTokenExpired(false);
-
-      if (accessToken) {
-        try {
-          const existing = await checkCloudBackup();
-          if (existing) {
-            const hasCloudItems =
-              existing.payload.molecules.length > 0 ||
-              existing.payload.scans.length > 0 ||
-              existing.payload.quizStats.totalAnswered > 0;
-            const localIsEmpty =
-              latestDataRef.current.molecules.length === 0 &&
-              latestDataRef.current.scans.length === 0 &&
-              latestDataRef.current.quizStats.totalAnswered === 0;
-            if (hasCloudItems && localIsEmpty) {
-              setAvailableRestorePrompt(existing);
-            }
-          }
-        } catch {
-          // Non-fatal check
-        }
-      }
     } catch (err) {
       setAuthError(
         err instanceof Error ? err.message : 'Google Sign-In was cancelled or failed.',
@@ -377,84 +286,29 @@ export default function App() {
   const handleSignOut = async () => {
     await signOutUser();
     setUser(null);
-    setHasDriveToken(false);
-    setTokenExpired(false);
-    setAvailableRestorePrompt(null);
   };
 
-  const handleBackupNowConfirmed = async () => {
-    setBackupBusy(true);
-    setBackupStatusMessage(null);
-    try {
-      const payload = buildBackupPayload(latestDataRef.current);
-      const res = await uploadCloudBackup(payload);
-      setLastBackedUpAt(res.backedUpAt);
-      setTokenExpired(false);
-      await saveBackupMetaLocal(res.backedUpAt);
-      setBackupStatusMessage('Backup saved to Google Drive appDataFolder.');
-    } catch (err) {
-      if (err instanceof DriveTokenExpiredError) {
-        setHasDriveToken(false);
-        setTokenExpired(true);
-        setBackupStatusMessage(err.message);
-      } else {
-        setBackupStatusMessage(
-          err instanceof Error ? err.message : 'Failed to upload backup.',
-        );
-      }
-    } finally {
-      setBackupBusy(false);
-    }
-  };
-
-  const handleCheckCloudBackup = async (): Promise<DriveBackupSummary | null> => {
-    setBackupBusy(true);
-    try {
-      return await checkCloudBackup();
-    } catch (err) {
-      if (err instanceof DriveTokenExpiredError) {
-        setHasDriveToken(false);
-        setTokenExpired(true);
-        setBackupStatusMessage(err.message);
-      } else {
-        setBackupStatusMessage(
-          err instanceof Error ? err.message : 'Failed to check cloud backup.',
-        );
-      }
-      return null;
-    } finally {
-      setBackupBusy(false);
-    }
-  };
-
-  const handleRestoreCloudBackupConfirmed = async (summary: DriveBackupSummary) => {
-    setBackupBusy(true);
-    try {
-      await replaceAllLocalData(summary.payload);
-      const reloaded = await loadLocalStudyData();
-      setSavedMolecules(reloaded.molecules);
-      setSavedScans(reloaded.scans);
-      setQuizStats(reloaded.quizStats);
-      setLastBackedUpAt(summary.modifiedTime);
-      await saveBackupMetaLocal(summary.modifiedTime);
-      setAvailableRestorePrompt(null);
-      setBackupStatusMessage('Restored cloud backup into local IndexedDB.');
-    } finally {
-      setBackupBusy(false);
-    }
-  };
-
-  const handleExportJson = () => {
+  const handleShareJsonBackup = async (): Promise<string> => {
     const payload = buildBackupPayload(latestDataRef.current);
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `stereolab-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const res = await exportBackupWithWebShare(payload, true);
+    if (res.status === 'cancelled') {
+      return 'Share sheet dismissed.';
+    }
+    const now = new Date().toISOString();
+    setLastExportedAt(now);
+    await saveLastExportedAtLocal(now);
+    return res.status === 'shared'
+      ? `Shared ${res.filename} via system share sheet.`
+      : `Web Share file export unavailable on this browser — downloaded ${res.filename} directly.`;
+  };
+
+  const handleDownloadJsonBackup = async (): Promise<string> => {
+    const payload = buildBackupPayload(latestDataRef.current);
+    const res = await exportBackupWithWebShare(payload, false);
+    const now = new Date().toISOString();
+    setLastExportedAt(now);
+    await saveLastExportedAtLocal(now);
+    return `Downloaded ${res.filename} from IndexedDB.`;
   };
 
   const handleImportJsonFile = async (file: File) => {
@@ -516,7 +370,7 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Controls: Dual-Theme Switcher + Account / Sync Pill */}
+          {/* Right Controls: Dual-Theme Switcher + Account / Backup Pill */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -533,52 +387,17 @@ export default function App() {
               onClick={() => setSettingsOpen(true)}
               className="h-9 px-3.5 rounded-full bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-2 transition-colors whitespace-nowrap"
             >
-              <Cloud
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  tokenExpired
-                    ? 'text-amber-500'
-                    : user && hasDriveToken
-                      ? 'text-emerald-500 dark:text-[#34D399]'
-                      : 'text-[#7C5CFF]'
-                }`}
-              />
-              <span className="max-w-[120px] truncate">
-                {user ? user.displayName?.split(' ')[0] || 'Synced' : 'Sign In & Sync'}
+              {user ? (
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500 dark:text-[#34D399]" />
+              ) : (
+                <HardDrive className="w-3.5 h-3.5 shrink-0 text-[#7C5CFF]" />
+              )}
+              <span className="max-w-[125px] truncate">
+                {user ? user.displayName?.split(' ')[0] || 'Account' : 'Account & Backup'}
               </span>
             </button>
           </div>
         </header>
-
-        {/* One-Tap Cloud Restore Prompt Banner */}
-        {availableRestorePrompt && (
-          <div className="shrink-0 bg-[#7C5CFF]/12 border-b border-[#7C5CFF]/40 px-4 py-2 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-[var(--text-primary)]">
-              <CloudDownload className="w-4 h-4 text-[#7C5CFF] shrink-0" />
-              <span>
-                Found a Google Drive backup ({availableRestorePrompt.payload.molecules.length}{' '}
-                molecules, {availableRestorePrompt.payload.scans.length} scans) from{' '}
-                {new Date(availableRestorePrompt.modifiedTime).toLocaleDateString()}.
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="px-3.5 py-1 rounded-full bg-[#7C5CFF] text-white text-xs font-semibold"
-              >
-                Review & Restore
-              </button>
-              <button
-                type="button"
-                onClick={() => setAvailableRestorePrompt(null)}
-                aria-label="Dismiss restore prompt"
-                className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Main Workspace Container */}
         <main className="flex-1 min-w-0 min-h-0 overflow-hidden">
@@ -625,7 +444,7 @@ export default function App() {
               onDeleteMolecule={handleDeleteMolecule}
               onDeleteScan={handleDeleteScan}
               onOpenSettings={() => setSettingsOpen(true)}
-              lastBackedUpAt={lastBackedUpAt}
+              lastExportedAt={lastExportedAt}
               initialPubChemQuery={pendingPubChemQuery}
               onConsumeInitialQuery={() => setPendingPubChemQuery(null)}
             />
@@ -685,29 +504,18 @@ export default function App() {
           })}
         </nav>
 
-        {/* Account, Local IndexedDB & Google Drive Backup Modal */}
+        {/* Account, Local IndexedDB & Manual JSON / Web Share Backup Modal */}
         <SettingsAuthModal
           open={settingsOpen}
           onClose={() => setSettingsOpen(false)}
           user={user}
-          hasDriveToken={hasDriveToken}
-          tokenExpired={tokenExpired}
           authLoading={authLoading}
           authError={authError}
           onGoogleSignIn={handleGoogleSignIn}
           onSignOut={handleSignOut}
-          lastBackedUpAt={lastBackedUpAt}
-          autoBackupEnabled={autoBackupEnabled}
-          onToggleAutoBackup={async (enabled) => {
-            setAutoBackupEnabled(enabled);
-            await saveBackupMetaLocal(lastBackedUpAt, enabled);
-          }}
-          backupBusy={backupBusy}
-          backupStatusMessage={backupStatusMessage}
-          onBackupNowConfirmed={handleBackupNowConfirmed}
-          onCheckCloudBackup={handleCheckCloudBackup}
-          onRestoreCloudBackupConfirmed={handleRestoreCloudBackupConfirmed}
-          onExportJson={handleExportJson}
+          lastExportedAt={lastExportedAt}
+          onShareJsonBackup={handleShareJsonBackup}
+          onDownloadJsonBackup={handleDownloadJsonBackup}
           onImportJsonFile={handleImportJsonFile}
           localCounts={{
             molecules: savedMolecules.length,

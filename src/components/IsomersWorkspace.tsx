@@ -35,7 +35,7 @@ interface IsomersWorkspaceProps {
   onDeleteMolecule: (id: string) => Promise<void>;
   onDeleteScan: (id: string) => Promise<void>;
   onOpenSettings: () => void;
-  lastBackedUpAt: string | null;
+  lastExportedAt: string | null;
   initialPubChemQuery?: string | null;
   onConsumeInitialQuery?: () => void;
 }
@@ -69,7 +69,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
   onDeleteMolecule,
   onDeleteScan,
   onOpenSettings,
-  lastBackedUpAt,
+  lastExportedAt,
   initialPubChemQuery,
   onConsumeInitialQuery,
 }) => {
@@ -735,20 +735,20 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 3: LOCAL INDEXEDDB VAULT & GOOGLE DRIVE SYNC STATUS */}
+      {/* SUB-TAB 3: LOCAL INDEXEDDB VAULT & PORTABLE JSON BACKUP */}
       {subTab === 'vault' && (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
           <div className="ios-card p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <h2 className="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <Cloud className="w-4 h-4 text-[#7C5CFF]" />
-                <span>Local IndexedDB Vault & Private Google Drive Backup</span>
+                <Database className="w-4 h-4 text-[#7C5CFF]" />
+                <span>Local IndexedDB Vault & Portable JSON Backup</span>
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                All study compounds and scans are stored locally in IndexedDB.{' '}
-                {lastBackedUpAt
-                  ? `Last Google Drive backup: ${new Date(lastBackedUpAt).toLocaleString()}`
-                  : 'Sign in with Google in Account & Sync to enable automatic private Drive backups.'}
+                All study compounds and scans are stored privately in IndexedDB.{' '}
+                {lastExportedAt
+                  ? `Last JSON backup exported: ${new Date(lastExportedAt).toLocaleString()}`
+                  : 'Export or share a JSON backup to Google Drive or Gmail anytime via Account & Backup.'}
               </p>
             </div>
             <button
@@ -757,7 +757,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
               className="px-4 py-2 rounded-full bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 border border-[#7C5CFF]/50 text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA] flex items-center gap-1.5 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Backup / Export JSON</span>
+              <span>Share / Export JSON</span>
             </button>
           </div>
 

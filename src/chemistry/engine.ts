@@ -1826,3 +1826,164 @@ export function computeNewmanPotentialEnergy(
   };
 }
 
+export type CyclohexaneSubstituent = 'H' | 'CH3' | 'tBu';
+
+export interface CyclohexaneSubstituentInfo {
+  id: CyclohexaneSubstituent;
+  label: string;
+  formula: string;
+  aValueKjMol: number;
+  summary: string;
+}
+
+export const CYCLOHEXANE_SUBSTITUENTS: Record<
+  CyclohexaneSubstituent,
+  CyclohexaneSubstituentInfo
+> = {
+  H: {
+    id: 'H',
+    label: 'Cyclohexane (-H)',
+    formula: 'H',
+    aValueKjMol: 0,
+    summary: 'Degenerate chair flip: Chair 1 and Chair 2 have identical 0.0 kJ/mol energy (50:50).',
+  },
+  CH3: {
+    id: 'CH3',
+    label: 'Methyl (-CH₃)',
+    formula: 'CH₃',
+    aValueKjMol: 7.3,
+    summary: 'Two 1,3-diaxial CH₃···H clashes add 7.3 kJ/mol in Chair 1 → ~95% equatorial at 298 K.',
+  },
+  tBu: {
+    id: 'tBu',
+    label: 'tert-Butyl (-tBu)',
+    formula: 't-Bu',
+    aValueKjMol: 22.8,
+    summary: 'Massive 22.8 kJ/mol 1,3-diaxial penalty locks >99.99% in equatorial Chair 2.',
+  },
+};
+
+export interface CyclohexaneFlipState {
+  progress: number;
+  energyKjMol: number;
+  conformerName: string;
+  shortLabel: string;
+  substituentPosition: 'Axial' | 'Transitional' | 'Equatorial';
+  aValueKjMol: number;
+  equatorialPercentAt298K: number;
+  strainBreakdown: string;
+}
+
+/**
+ * Computes exact potential energy (kJ/mol) along the cyclohexane chair-flip reaction coordinate (0..100).
+ * Canonical stationary points:
+ *   0   = Chair 1 (substituent R is Axial -> +A-value kJ/mol)
+ *   16  = Half-Chair TS 1 (~45.0 + 0.65*A kJ/mol)
+ *   33  = Twist-Boat 1 (~23.0 + 0.35*A kJ/mol)
+ *   50  = Boat (Flagpole TS, ~29.0 + 0.45*A kJ/mol)
+ *   67  = Twist-Boat 2 (~23.0 + 0.15*A kJ/mol)
+ *   84  = Half-Chair TS 2 (~45.0 + 0.25*A kJ/mol)
+ *   100 = Chair 2 (substituent R is Equatorial -> 0.0 kJ/mol global minimum)
+ */
+export function computeCyclohexaneChairFlip(
+  progressInput: number,
+  substituent: CyclohexaneSubstituent = 'H',
+): CyclohexaneFlipState {
+  const p = Math.max(0, Math.min(100, progressInput));
+  const info = CYCLOHEXANE_SUBSTITUENTS[substituent];
+  const aVal = info.aValueKjMol;
+
+  const knots: Array<[number, number]> = [
+    [0, aVal],
+    [16, 45.0 + aVal * 0.55],
+    [33, 23.0 + aVal * 0.3],
+    [50, 29.0 + aVal * 0.4],
+    [67, 23.0 + aVal * 0.12],
+    [84, 45.0 + aVal * 0.2],
+    [100, 0.0],
+  ];
+
+  // Smooth cosine interpolation between stationary knots (zero derivative at every peak/valley)
+  let energy = 0;
+  for (let i = 0; i < knots.length - 1; i++) {
+    const [x0, y0] = knots[i];
+    const [x1, y1] = knots[i + 1];
+    if (p >= x0 && p <= x1) {
+      const t = (p - x0) / (x1 - x0);
+      const ease = 0.5 * (1 - Math.cos(Math.PI * t));
+      energy = y0 + (y1 - y0) * ease;
+      break;
+    }
+  }
+
+  // Boltzmann equilibrium at 298 K (RT = 2.479 kJ/mol): %eq = 100 / (1 + exp(-ΔG / RT))
+  const eqPct = 100 / (1 + Math.exp(-aVal / 2.479));
+
+  let conformerName = 'Interconverting Ring';
+  let shortLabel = 'Transition';
+  let strainBreakdown =
+    'Ring puckering passes through high-energy torsional & angle-strain transition states.';
+  let substituentPosition: 'Axial' | 'Transitional' | 'Equatorial' = 'Transitional';
+
+  if (p <= 8) {
+    substituentPosition = 'Axial';
+    conformerName =
+      substituent === 'H'
+        ? 'Chair 1 (Strain-Free Minimum)'
+        : `Chair 1 (${info.formula} Axial · Higher Energy)`;
+    shortLabel = 'Chair 1';
+    strainBreakdown =
+      substituent === 'H'
+        ? 'All C–C–C angles are 109.5° and every C–H bond is perfectly staggered (0 kJ/mol strain).'
+        : `All ring bonds are staggered, but axial ${info.formula} on C1 clashes with C3 & C5 axial hydrogens (two 1,3-diaxial interactions = +${aVal.toFixed(1)} kJ/mol).`;
+  } else if (p < 25) {
+    conformerName = 'Half-Chair 1 (Highest Transition State)';
+    shortLabel = 'Half-Chair';
+    strainBreakdown =
+      'Five carbons are forced nearly coplanar, creating severe angle distortion + eclipsed torsional strain (~45 kJ/mol barrier).';
+  } else if (p < 42) {
+    conformerName = 'Twist-Boat 1 (Local Minimum)';
+    shortLabel = 'Twist-Boat';
+    strainBreakdown =
+      'Twisting relieves flagpole H···H clash and reduces eclipsing compared to the pure Boat (~23 kJ/mol above Chair).';
+  } else if (p <= 58) {
+    conformerName = 'Boat Conformation (Flagpole Strain)';
+    shortLabel = 'Boat';
+    strainBreakdown =
+      'Four pairs of eclipsed C–H bonds along the sides plus transannular C1–C4 flagpole H···H repulsion (~29 kJ/mol).';
+  } else if (p < 75) {
+    conformerName = 'Twist-Boat 2 (Local Minimum)';
+    shortLabel = 'Twist-Boat';
+    strainBreakdown =
+      'Second twist-boat valley on the way down toward the inverted chair (~23 kJ/mol above Chair).';
+  } else if (p < 92) {
+    conformerName = 'Half-Chair 2 (Transition State)';
+    shortLabel = 'Half-Chair';
+    strainBreakdown =
+      'Second planarized transition state (~45 kJ/mol) as the opposite flap drops into the inverted chair.';
+  } else {
+    substituentPosition = 'Equatorial';
+    conformerName =
+      substituent === 'H'
+        ? 'Chair 2 (Inverted Minimum)'
+        : `Chair 2 (${info.formula} Equatorial · Global Min)`;
+    shortLabel = 'Chair 2';
+    strainBreakdown =
+      substituent === 'H'
+        ? 'Ring flip complete: every former axial bond is now equatorial and vice-versa (0 kJ/mol strain).'
+        : `Ring flip moved ${info.formula} from Axial to Equatorial! Zero 1,3-diaxial clashes — stabilized by ΔG = −${aVal.toFixed(1)} kJ/mol (${eqPct > 99.9 ? '>99.9%' : `${eqPct.toFixed(1)}%`} at 298 K).`;
+  }
+
+  return {
+    progress: Number(p.toFixed(1)),
+    energyKjMol: Number(energy.toFixed(2)),
+    conformerName,
+    shortLabel,
+    substituentPosition,
+    aValueKjMol: aVal,
+    equatorialPercentAt298K: Number(eqPct.toFixed(2)),
+    strainBreakdown,
+  };
+}
+
+

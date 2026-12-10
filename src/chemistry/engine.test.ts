@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   analyzeLocalStereochemistry,
   attachBuilderPiece,
+  computeCyclohexaneChairFlip,
   computeDBE,
   computeNewmanPotentialEnergy,
   computeOpticalRotationMetrics,
@@ -258,4 +259,37 @@ test('computeNewmanPotentialEnergy matches ethane and n-butane torsional barrier
   assert.ok(butaneAnti.energyKjMol < 1.5);
   assert.ok(butaneFull.energyKjMol > 17);
 });
+
+test('computeCyclohexaneChairFlip reproduces canonical chair-flip energies and A-value equilibria', () => {
+  // Unsubstituted cyclohexane (-H)
+  const chair1H = computeCyclohexaneChairFlip(0, 'H');
+  const halfChairH = computeCyclohexaneChairFlip(16, 'H');
+  const twistBoatH = computeCyclohexaneChairFlip(33, 'H');
+  const boatH = computeCyclohexaneChairFlip(50, 'H');
+  const chair2H = computeCyclohexaneChairFlip(100, 'H');
+
+  assert.equal(chair1H.energyKjMol, 0);
+  assert.equal(chair1H.substituentPosition, 'Axial');
+  assert.equal(halfChairH.energyKjMol, 45);
+  assert.equal(twistBoatH.energyKjMol, 23);
+  assert.equal(boatH.energyKjMol, 29);
+  assert.equal(chair2H.energyKjMol, 0);
+  assert.equal(chair2H.substituentPosition, 'Equatorial');
+  assert.equal(chair2H.equatorialPercentAt298K, 50);
+
+  // Methylcyclohexane (-CH3, A = 7.3 kJ/mol, ~95% equatorial at 298 K)
+  const chair1Me = computeCyclohexaneChairFlip(0, 'CH3');
+  const chair2Me = computeCyclohexaneChairFlip(100, 'CH3');
+  assert.equal(chair1Me.energyKjMol, 7.3);
+  assert.equal(chair2Me.energyKjMol, 0);
+  assert.ok(chair2Me.equatorialPercentAt298K > 94 && chair2Me.equatorialPercentAt298K < 96);
+
+  // tert-Butylcyclohexane (-tBu, A = 22.8 kJ/mol, >99.9% conformationally locked equatorial)
+  const chair1Tbu = computeCyclohexaneChairFlip(0, 'tBu');
+  const chair2Tbu = computeCyclohexaneChairFlip(100, 'tBu');
+  assert.equal(chair1Tbu.energyKjMol, 22.8);
+  assert.equal(chair2Tbu.energyKjMol, 0);
+  assert.ok(chair2Tbu.equatorialPercentAt298K > 99.9);
+});
+
 
