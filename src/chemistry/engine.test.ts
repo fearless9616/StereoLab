@@ -4,8 +4,10 @@ import {
   analyzeLocalStereochemistry,
   attachBuilderPiece,
   computeDBE,
+  computeNewmanPotentialEnergy,
   computeOpticalRotationMetrics,
   determineRSFrom3D,
+  flipAlkeneCisTrans,
   invertChiralityAtAtom,
   measureAngle,
   measureDistance,
@@ -201,3 +203,59 @@ test('geometry ruler and optical rotation calculators produce exact values', () 
   assert.equal(opt.majorEnantiomerPct, 80);
   assert.equal(opt.minorEnantiomerPct, 20);
 });
+
+test('flipAlkeneCisTrans accurately toggles trans-2-butene (E) <-> cis-2-butene (Z)', () => {
+  const flipped = flipAlkeneCisTrans(TRANS_2_BUTENE);
+  const summary = analyzeLocalStereochemistry(flipped.atoms, flipped.bonds).summary;
+  assert.equal(summary.geometricConfig, 'Z');
+
+  const flippedBack = flipAlkeneCisTrans(flipped);
+  const summaryBack = analyzeLocalStereochemistry(flippedBack.atoms, flippedBack.bonds).summary;
+  assert.equal(summaryBack.geometricConfig, 'E');
+});
+
+test('expanded ring and branched chain puzzle pieces preserve exact formulas and valences', () => {
+  const methane: Molecule3D = {
+    id: 'ch4',
+    iupacName: 'Methane',
+    commonName: 'Methane',
+    formula: 'CH4',
+    molecularWeight: 16.04,
+    source: 'BUILDER',
+    atoms: [
+      { id: 0, element: 'C', x: 0, y: 0, z: 0, hybridization: 'SP3' },
+      { id: 1, element: 'H', x: 0.63, y: 0.63, z: 0.63, hybridization: 'NONE' },
+      { id: 2, element: 'H', x: -0.63, y: -0.63, z: 0.63, hybridization: 'NONE' },
+      { id: 3, element: 'H', x: -0.63, y: 0.63, z: -0.63, hybridization: 'NONE' },
+      { id: 4, element: 'H', x: 0.63, y: -0.63, z: -0.63, hybridization: 'NONE' },
+    ],
+    bonds: [
+      { fromId: 0, toId: 1, order: 1, stereo: 'NONE' },
+      { fromId: 0, toId: 2, order: 1, stereo: 'NONE' },
+      { fromId: 0, toId: 3, order: 1, stereo: 'NONE' },
+      { fromId: 0, toId: 4, order: 1, stereo: 'NONE' },
+    ],
+  };
+
+  const toluene = attachBuilderPiece(methane, 0, 'PHENYL', 1, 'NONE');
+  assert.equal(toluene.formula, 'C7H8');
+
+  const picoline = attachBuilderPiece(methane, 0, 'PYRIDYL', 1, 'NONE');
+  assert.equal(picoline.formula, 'C6H7N');
+
+  const neopentane = attachBuilderPiece(methane, 0, 'TBUTYL', 1, 'NONE');
+  assert.equal(neopentane.formula, 'C5H12');
+});
+
+test('computeNewmanPotentialEnergy matches ethane and n-butane torsional barriers', () => {
+  const ethaneStaggered = computeNewmanPotentialEnergy(60, 'ethane');
+  const ethaneEclipsed = computeNewmanPotentialEnergy(0, 'ethane');
+  assert.ok(ethaneStaggered.energyKjMol < 0.1);
+  assert.ok(Math.abs(ethaneEclipsed.energyKjMol - 12.0) < 0.2);
+
+  const butaneAnti = computeNewmanPotentialEnergy(180, 'butane');
+  const butaneFull = computeNewmanPotentialEnergy(0, 'butane');
+  assert.ok(butaneAnti.energyKjMol < 1.5);
+  assert.ok(butaneFull.energyKjMol > 17);
+});
+

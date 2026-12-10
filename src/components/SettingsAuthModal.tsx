@@ -65,7 +65,6 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
-  // Explicit user confirmation dialogs for mutating Google Drive / local overwrite operations
   const [confirmOverwriteDrive, setConfirmOverwriteDrive] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<DriveBackupSummary | null>(null);
   const [restoreCheckMsg, setRestoreCheckMsg] = useState<string | null>(null);
@@ -77,7 +76,9 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
     setRestoreCheckMsg(null);
     const found = await onCheckCloudBackup();
     if (!found) {
-      setRestoreCheckMsg('No stereolab-backup.json file found in your Google Drive appDataFolder yet.');
+      setRestoreCheckMsg(
+        'No stereolab-backup.json file found in your Google Drive appDataFolder yet.',
+      );
       return;
     }
     setPendingRestore(found);
@@ -88,75 +89,75 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
-      className="fixed inset-0 z-50 bg-[#070B14]/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#0D1322] border border-[#283757]"
+        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-[28px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-2xl text-[var(--text-primary)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Hero Dark-Lab Orbital Banner */}
-        <div className="relative h-36 bg-[#070B14] border-b border-[#283757] overflow-hidden">
+        <div className="relative h-36 bg-[#090A14] border-b border-[var(--border-hairline)] overflow-hidden">
           {!heroImgFailed ? (
             <img
               src={HERO_BANNER_SRC}
-              alt="StereoLab 3D dark precision molecular orbital laboratory"
+              alt="StereoLab 3D molecular orbital studio"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}
-              className="w-full h-full object-cover opacity-80"
+              className="w-full h-full object-cover opacity-85"
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-[#070B14] via-[#131B2E] to-[#19243B]" />
+            <div className="w-full h-full ios-hero-glow" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0D1322] via-[#0D1322]/45 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#090A14] via-[#090A14]/45 to-transparent" />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings and cloud backup modal"
-            className="absolute top-3 right-3 p-1.5 rounded-lg bg-[#0D1322]/90 border border-[#283757] text-[#94A3B8] hover:text-[#F1F5F9]"
+            className="absolute top-3.5 right-3.5 p-2 rounded-full bg-black/55 border border-white/15 text-white/80 hover:text-white"
           >
             <X className="w-4 h-4" />
           </button>
-          <div className="absolute bottom-3 left-5 right-5">
+          <div className="absolute bottom-3.5 left-5 right-5">
             <h2
               id="settings-modal-title"
-              className="font-display text-lg font-semibold text-[#F1F5F9]"
+              className="font-display text-lg font-bold text-[#F8FAFC]"
             >
               Account, Local IndexedDB & Google Drive Backup
             </h2>
-            <p className="text-xs text-[#94A3B8]">
+            <p className="text-xs text-[#A6B1CC]">
               Study data stays 100% local in IndexedDB with private Google Drive appDataFolder sync.
             </p>
           </div>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="p-5 space-y-4">
           {/* Google Sign-In Section */}
           <section className="space-y-3">
             {user ? (
-              <div className="p-3.5 rounded-xl bg-[#131B2E] border border-[#283757] flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#F1F5F9] truncate">
+                  <p className="text-sm font-bold text-[var(--text-primary)] truncate">
                     {user.displayName || 'Signed in with Google'}
                   </p>
-                  <p className="text-xs text-[#94A3B8] truncate">{user.email}</p>
+                  <p className="text-xs text-[var(--text-secondary)] truncate">{user.email}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void onSignOut()}
-                  className="px-3 py-1.5 rounded-lg bg-[#0D1322] hover:bg-[#19243B] border border-[#283757] text-xs font-medium text-[#FB7185] flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-full bg-rose-500/12 border border-rose-500/40 text-xs font-semibold text-rose-500 dark:text-[#FB7185] flex items-center gap-1.5"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
                 </button>
               </div>
             ) : (
-              <div className="p-4 rounded-xl bg-[#131B2E] border border-[#283757] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <p className="text-sm font-semibold text-[#F1F5F9]">
+                  <p className="text-sm font-bold text-[var(--text-primary)]">
                     Sign in to enable Google Drive Backup
                   </p>
-                  <p className="text-xs text-[#94A3B8]">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     Backs up your saved compounds, scans & quiz progress privately to appDataFolder.
                   </p>
                 </div>
@@ -199,14 +200,13 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
             )}
 
             {authError && (
-              <p className="text-xs text-[#FB7185] bg-[#FB7185]/10 border border-[#FB7185]/40 rounded-lg p-2.5">
+              <p className="text-xs text-rose-500 dark:text-[#FB7185] bg-rose-500/10 border border-rose-500/40 rounded-2xl p-3">
                 {authError}
               </p>
             )}
 
-            {/* Token Expired Re-Auth Notice */}
             {user && (tokenExpired || !hasDriveToken) && (
-              <div className="p-3 rounded-xl bg-[#FBBF24]/10 border border-[#FBBF24]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FBBF24]">
+              <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-700 dark:text-[#FBBF24]">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>
@@ -218,7 +218,7 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => void onGoogleSignIn()}
-                  className="px-2.5 py-1 rounded-md bg-[#FBBF24] text-[#070B14] font-semibold whitespace-nowrap"
+                  className="px-3 py-1.5 rounded-full bg-amber-500 text-black font-semibold whitespace-nowrap"
                 >
                   Reconnect Drive
                 </button>
@@ -227,28 +227,28 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
           </section>
 
           {/* Google Drive Automatic Backup Controls */}
-          <section className="p-4 rounded-xl bg-[#131B2E] border border-[#283757] space-y-3">
+          <section className="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Cloud className="w-4 h-4 text-[#38BDF8]" />
-                <h3 className="font-display text-sm font-semibold text-[#F1F5F9]">
+                <Cloud className="w-4 h-4 text-[#7C5CFF]" />
+                <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
                   Google Drive Private Backup (appDataFolder)
                 </h3>
               </div>
-              <label className="flex items-center gap-2 text-xs text-[#94A3B8] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoBackupEnabled}
                   onChange={(e) => void onToggleAutoBackup(e.target.checked)}
-                  className="accent-[#38BDF8] w-4 h-4"
+                  className="accent-[#7C5CFF] w-4 h-4"
                 />
                 <span>Auto-backup</span>
               </label>
             </div>
 
-            <p className="text-xs text-[#94A3B8]">
+            <p className="text-xs text-[var(--text-secondary)]">
               Last backed up:{' '}
-              <span className="font-mono-tabular text-[#F1F5F9]">
+              <span className="font-mono-tabular text-[var(--text-primary)]">
                 {lastBackedUpAt ? new Date(lastBackedUpAt).toLocaleString() : 'Not backed up yet'}
               </span>
             </p>
@@ -258,7 +258,7 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
                 type="button"
                 disabled={!user || !hasDriveToken || backupBusy}
                 onClick={() => setConfirmOverwriteDrive(true)}
-                className="px-3.5 py-2 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-45"
+                className="px-4 py-2 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-45"
               >
                 {backupBusy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -272,28 +272,35 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
                 type="button"
                 disabled={!user || !hasDriveToken || backupBusy}
                 onClick={() => void handleCheckRestore()}
-                className="px-3.5 py-2 rounded-lg bg-[#0D1322] hover:bg-[#19243B] border border-[#283757] text-xs font-medium text-[#F1F5F9] flex items-center gap-1.5 disabled:opacity-45"
+                className="px-4 py-2 rounded-full bg-[var(--bg-surface)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 disabled:opacity-45"
               >
-                <CloudDownload className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <CloudDownload className="w-3.5 h-3.5 text-[#7C5CFF]" />
                 <span>Restore Cloud Backup</span>
               </button>
             </div>
 
             {backupStatusMessage && (
-              <p className="text-xs text-[#34D399]">{backupStatusMessage}</p>
+              <p className="text-xs text-emerald-600 dark:text-[#34D399] font-medium">
+                {backupStatusMessage}
+              </p>
             )}
             {restoreCheckMsg && (
-              <p className="text-xs text-[#94A3B8]">{restoreCheckMsg}</p>
+              <p className="text-xs text-[var(--text-secondary)]">{restoreCheckMsg}</p>
             )}
 
-            {/* Confirmation Dialog: Backup Now (overwrite existing stereolab-backup.json) */}
             {confirmOverwriteDrive && (
-              <div className="p-3.5 rounded-lg bg-[#0D1322] border border-[#38BDF8] space-y-2.5 text-xs">
-                <p className="font-semibold text-[#F1F5F9]">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[#7C5CFF] space-y-2.5 text-xs">
+                <p className="font-bold text-[var(--text-primary)]">
                   Confirm Google Drive Backup Update
                 </p>
-                <p className="text-[#94A3B8]">
-                  Upload and overwrite <span className="font-mono-tabular text-[#38BDF8]">stereolab-backup.json</span> in your private Google Drive appDataFolder with {localCounts.molecules} saved molecule(s), {localCounts.scans} scan(s), and {localCounts.quizAnswered} quiz record(s)?
+                <p className="text-[var(--text-secondary)]">
+                  Upload and overwrite{' '}
+                  <span className="font-mono-tabular text-[#6D4AFF] dark:text-[#A78BFA]">
+                    stereolab-backup.json
+                  </span>{' '}
+                  in your private Google Drive appDataFolder with {localCounts.molecules} saved
+                  molecule(s), {localCounts.scans} scan(s), and {localCounts.quizAnswered} quiz
+                  record(s)?
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -302,14 +309,14 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
                       setConfirmOverwriteDrive(false);
                       await onBackupNowConfirmed();
                     }}
-                    className="px-3 py-1.5 rounded-md bg-[#38BDF8] text-[#070B14] font-semibold"
+                    className="px-3.5 py-1.5 rounded-full bg-[#7C5CFF] text-white font-semibold"
                   >
                     Confirm Backup
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmOverwriteDrive(false)}
-                    className="px-3 py-1.5 rounded-md bg-[#131B2E] border border-[#283757] text-[#94A3B8]"
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-[var(--text-secondary)]"
                   >
                     Cancel
                   </button>
@@ -317,17 +324,26 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
               </div>
             )}
 
-            {/* Confirmation Dialog: Restore Cloud Backup */}
             {pendingRestore && (
-              <div className="p-3.5 rounded-lg bg-[#0D1322] border border-[#FBBF24] space-y-2.5 text-xs">
-                <p className="font-semibold text-[#FBBF24]">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-amber-500 space-y-2.5 text-xs">
+                <p className="font-bold text-amber-600 dark:text-[#FBBF24]">
                   Confirm Restore from Google Drive
                 </p>
-                <p className="text-[#94A3B8]">
-                  Found backup from {new Date(pendingRestore.modifiedTime).toLocaleString()} containing{' '}
-                  <strong className="text-[#F1F5F9]">{pendingRestore.payload.molecules.length}</strong> molecule(s),{' '}
-                  <strong className="text-[#F1F5F9]">{pendingRestore.payload.scans.length}</strong> scan(s), and{' '}
-                  <strong className="text-[#F1F5F9]">{pendingRestore.payload.quizStats.totalAnswered}</strong> quiz answer(s). Restoring will replace your current local IndexedDB data.
+                <p className="text-[var(--text-secondary)]">
+                  Found backup from {new Date(pendingRestore.modifiedTime).toLocaleString()}{' '}
+                  containing{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {pendingRestore.payload.molecules.length}
+                  </strong>{' '}
+                  molecule(s),{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {pendingRestore.payload.scans.length}
+                  </strong>{' '}
+                  scan(s), and{' '}
+                  <strong className="text-[var(--text-primary)]">
+                    {pendingRestore.payload.quizStats.totalAnswered}
+                  </strong>{' '}
+                  quiz answer(s). Restoring will replace your current local IndexedDB data.
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -337,7 +353,7 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
                       setPendingRestore(null);
                       await onRestoreCloudBackupConfirmed(target);
                     }}
-                    className="px-3 py-1.5 rounded-md bg-[#FBBF24] text-[#070B14] font-semibold flex items-center gap-1"
+                    className="px-3.5 py-1.5 rounded-full bg-amber-500 text-black font-semibold flex items-center gap-1"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Confirm Restore</span>
@@ -345,7 +361,7 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPendingRestore(null)}
-                    className="px-3 py-1.5 rounded-md bg-[#131B2E] border border-[#283757] text-[#94A3B8]"
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-[var(--text-secondary)]"
                   >
                     Cancel
                   </button>
@@ -355,30 +371,30 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
           </section>
 
           {/* Local IndexedDB + Offline Manual JSON Export / Import */}
-          <section className="p-4 rounded-xl bg-[#131B2E] border border-[#283757] space-y-3">
+          <section className="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <HardDrive className="w-4 h-4 text-[#2DD4BF]" />
-                <h3 className="font-display text-sm font-semibold text-[#F1F5F9]">
+                <HardDrive className="w-4 h-4 text-teal-500 dark:text-[#2DD4BF]" />
+                <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
                   Offline JSON Export / Import
                 </h3>
               </div>
-              <span className="font-mono-tabular text-xs text-[#94A3B8]">
+              <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">
                 {localCounts.molecules} mols · {localCounts.scans} scans
               </span>
             </div>
 
-            <p className="text-xs text-[#94A3B8]">
-              Export or restore your local IndexedDB study library as a portable JSON archive anytime without an internet connection.
+            <p className="text-xs text-[var(--text-secondary)]">
+              Export or restore your local IndexedDB study library as a portable JSON archive anytime offline.
             </p>
 
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={onExportJson}
-                className="px-3.5 py-2 rounded-lg bg-[#0D1322] hover:bg-[#19243B] border border-[#283757] text-xs font-medium text-[#F1F5F9] flex items-center gap-1.5"
+                className="px-4 py-2 rounded-full bg-[var(--bg-surface)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                <Download className="w-3.5 h-3.5 text-teal-500 dark:text-[#2DD4BF]" />
                 <span>Export JSON Backup</span>
               </button>
 
@@ -404,14 +420,16 @@ export const SettingsAuthModal: React.FC<SettingsAuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => importInputRef.current?.click()}
-                className="px-3.5 py-2 rounded-lg bg-[#0D1322] hover:bg-[#19243B] border border-[#283757] text-xs font-medium text-[#F1F5F9] flex items-center gap-1.5"
+                className="px-4 py-2 rounded-full bg-[var(--bg-surface)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5"
               >
-                <Upload className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <Upload className="w-3.5 h-3.5 text-[#7C5CFF]" />
                 <span>Import JSON Backup</span>
               </button>
             </div>
 
-            {importMsg && <p className="text-xs text-[#2DD4BF]">{importMsg}</p>}
+            {importMsg && (
+              <p className="text-xs text-teal-600 dark:text-[#2DD4BF] font-medium">{importMsg}</p>
+            )}
           </section>
         </div>
       </div>

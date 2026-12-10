@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Cloud,
@@ -6,6 +6,7 @@ import {
   Download,
   FlaskConical,
   Globe,
+  Layers,
   Loader2,
   Save,
   Search,
@@ -19,7 +20,11 @@ import type {
 } from '../types/chemistry';
 import { ISOMER_FAMILIES } from '../chemistry/presets';
 import { analyzeLocalStereochemistry, centerAtoms } from '../chemistry/engine';
-import { fetchPubChemCompound, PUBCHEM_SUGGESTIONS } from '../services/pubchem';
+import {
+  fetchPubChemByCid,
+  fetchPubChemCompound,
+  PUBCHEM_SUGGESTIONS,
+} from '../services/pubchem';
 import { MolecularViewport3D } from './MolecularViewport3D';
 
 interface IsomersWorkspaceProps {
@@ -31,6 +36,8 @@ interface IsomersWorkspaceProps {
   onDeleteScan: (id: string) => Promise<void>;
   onOpenSettings: () => void;
   lastBackedUpAt: string | null;
+  initialPubChemQuery?: string | null;
+  onConsumeInitialQuery?: () => void;
 }
 
 interface GeneratedIsomer {
@@ -63,6 +70,8 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
   onDeleteScan,
   onOpenSettings,
   lastBackedUpAt,
+  initialPubChemQuery,
+  onConsumeInitialQuery,
 }) => {
   const [subTab, setSubTab] = useState<'families' | 'pubchem' | 'vault'>('families');
   const [selectedFamilyId, setSelectedFamilyId] = useState(ISOMER_FAMILIES[0].id);
@@ -70,6 +79,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
   const [previewMolecule, setPreviewMolecule] = useState<Molecule3D>(
     ISOMER_FAMILIES[0].isomers[0].molecule,
   );
+  const [showPlanesPreview, setShowPlanesPreview] = useState(true);
 
   // Live PubChem search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -97,6 +107,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
     const q = (queryOverride ?? searchQuery).trim();
     if (!q) return;
     setSearchQuery(q);
+    setSubTab('pubchem');
     setPubchemLoading(true);
     setPubchemError(null);
     setAiIsomers([]);
@@ -112,6 +123,31 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
       setPubchemLoading(false);
     }
   };
+
+  const handleLoadPubChemCid = async (cid: number) => {
+    setPubchemLoading(true);
+    setPubchemError(null);
+    try {
+      const mol = await fetchPubChemByCid(cid);
+      setPubchemResult(mol);
+    } catch (err) {
+      setPubchemError(
+        err instanceof Error ? err.message : `Unable to load CID ${cid} from PubChem.`,
+      );
+    } finally {
+      setPubchemLoading(false);
+    }
+  };
+
+  // Support launching directly into PubChem from Home Dashboard search
+  useEffect(() => {
+    if (initialPubChemQuery && initialPubChemQuery.trim()) {
+      const q = initialPubChemQuery.trim();
+      onConsumeInitialQuery?.();
+      void handlePubChemSearch(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPubChemQuery]);
 
   const handleGenerateAiIsomers = async (sourceMol: Molecule3D) => {
     setAiIsomersLoading(true);
@@ -185,34 +221,34 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#070B14] overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden">
       {/* Sub-navigation bar */}
-      <div className="shrink-0 bg-[#0D1322] border-b border-[#283757] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="shrink-0 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-lg font-semibold text-[#F1F5F9]">
-            Isomerism Explorer & Compound Library
+          <h1 className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+            Isomerism Explorer & Online Compound Library
           </h1>
-          <p className="text-xs text-[#94A3B8]">
-            Curated Class 11 & 12 JEE isomer families, live PubChem 3D conformers, and local vault.
+          <p className="text-xs text-[var(--text-secondary)]">
+            Curated JEE isomer families, live PubChem 3D conformers & stereoisomers, and local vault.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-[#131B2E] border border-[#283757]">
+        <div className="flex items-center gap-1 p-1 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] overflow-x-auto max-w-full">
           {(
             [
-              ['families', 'JEE Isomer Families', FlaskConical],
+              ['families', 'JEE Families', FlaskConical],
               ['pubchem', 'Live PubChem Library', Globe],
-              ['vault', `Local Vault (${savedMolecules.length + savedScans.length})`, Database],
+              ['vault', `Vault (${savedMolecules.length + savedScans.length})`, Database],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
               onClick={() => setSubTab(id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 subTab === id
-                  ? 'bg-[#38BDF8] text-[#070B14] font-semibold'
-                  : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                  ? 'bg-[#7C5CFF] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -223,7 +259,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
       </div>
 
       {savedToast && (
-        <div className="shrink-0 bg-[#34D399]/15 border-b border-[#34D399]/40 px-4 py-2 text-xs text-[#34D399] font-medium">
+        <div className="shrink-0 bg-emerald-500/15 border-b border-emerald-500/40 px-4 py-2 text-xs text-emerald-600 dark:text-[#34D399] font-semibold">
           {savedToast}
         </div>
       )}
@@ -232,9 +268,9 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
       {subTab === 'families' && (
         <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
           {/* Left Family & Isomer List */}
-          <div className="w-full lg:w-[460px] xl:w-[500px] shrink-0 lg:overflow-y-auto p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-[#283757]">
-            {/* 6 Family Selector Buttons */}
-            <div className="grid grid-cols-2 gap-2">
+          <div className="w-full lg:w-[460px] xl:w-[500px] shrink-0 lg:overflow-y-auto p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-[var(--border-hairline)] bg-[var(--bg-surface)]/40">
+            {/* 6 Family Selector Cards */}
+            <div className="grid grid-cols-2 gap-2.5">
               {ISOMER_FAMILIES.map((fam) => {
                 const active = fam.id === activeFamily.id;
                 return (
@@ -246,21 +282,21 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
                       setCategoryFilter('All');
                       setPreviewMolecule(fam.isomers[0].molecule);
                     }}
-                    className={`p-3 rounded-lg border text-left transition-colors ${
+                    className={`p-3.5 rounded-[20px] border text-left transition-all ${
                       active
-                        ? 'bg-[#19243B] border-[#38BDF8]'
-                        : 'bg-[#131B2E] border-[#283757] hover:border-[#38BDF8]/50'
+                        ? 'bg-[#7C5CFF]/12 border-[#7C5CFF] shadow-sm'
+                        : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[#7C5CFF]/50'
                     }`}
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                      <span className="font-display text-xs font-semibold text-[#F1F5F9]">
+                      <span className="font-display text-xs font-bold text-[var(--text-primary)]">
                         {fam.title}
                       </span>
-                      <span className="font-mono-tabular text-[10px] text-[#38BDF8] shrink-0">
+                      <span className="font-mono-tabular text-[10px] font-semibold text-[#6D4AFF] dark:text-[#A78BFA] shrink-0">
                         {fam.formula}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#94A3B8] mt-1 line-clamp-1">
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 line-clamp-1">
                       {fam.topic}
                     </p>
                   </button>
@@ -269,7 +305,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
             </div>
 
             {/* Category filter strip */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {ALL_CATEGORIES.filter(
                 (c) => c === 'All' || activeFamily.isomers.some((iso) => iso.category === c),
               ).map((cat) => (
@@ -277,10 +313,10 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 border ${
                     categoryFilter === cat
-                      ? 'bg-[#19243B] text-[#38BDF8] border border-[#38BDF8]/60'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9] bg-[#131B2E] border border-[#283757]'
+                      ? 'bg-[#7C5CFF] text-white border-[#7C5CFF] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] border-[var(--border-hairline)]'
                   }`}
                 >
                   {cat}
@@ -289,23 +325,25 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
             </div>
 
             {/* Family Overview */}
-            <div className="text-xs text-[#94A3B8] leading-relaxed">
-              <span className="text-[#F1F5F9] font-semibold">{activeFamily.classLevel}</span>
+            <div className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              <span className="text-[var(--text-primary)] font-bold">
+                {activeFamily.classLevel}
+              </span>
               {' · '}
               {activeFamily.summary}
             </div>
 
             {/* Isomer Cards */}
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {visibleFamilyIsomers.map((item) => {
                 const selected = previewMolecule.id === item.molecule.id;
                 return (
                   <div
                     key={item.id}
-                    className={`p-3.5 rounded-xl border transition-colors ${
+                    className={`p-4 rounded-[22px] border transition-all ${
                       selected
-                        ? 'bg-[#19243B] border-[#38BDF8]'
-                        : 'bg-[#131B2E] border-[#283757]'
+                        ? 'bg-[#7C5CFF]/10 border-[#7C5CFF] shadow-sm'
+                        : 'bg-[var(--bg-surface)] border-[var(--border-hairline)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -314,20 +352,22 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
                         onClick={() => setPreviewMolecule(item.molecule)}
                         className="text-left min-w-0 flex-1"
                       >
-                        <p className="font-display text-sm font-semibold text-[#F1F5F9]">
+                        <p className="font-display text-sm font-bold text-[var(--text-primary)]">
                           {item.molecule.iupacName}
                         </p>
-                        <p className="text-xs text-[#94A3B8] mt-0.5">
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                           {item.molecule.commonName} ·{' '}
-                          <span className="text-[#38BDF8] font-medium">{item.category}</span>
+                          <span className="text-[#6D4AFF] dark:text-[#A78BFA] font-semibold">
+                            {item.category}
+                          </span>
                         </p>
                       </button>
-                      <span className="font-mono-tabular text-xs text-[#64748B] shrink-0">
+                      <span className="font-mono-tabular text-xs text-[var(--text-muted)] shrink-0">
                         {item.molecule.formula}
                       </span>
                     </div>
 
-                    <p className="text-xs text-[#94A3B8] mt-2 leading-relaxed">
+                    <p className="text-xs text-[var(--text-secondary)] mt-2 leading-relaxed">
                       {item.keyDifference}
                     </p>
 
@@ -335,14 +375,14 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => setPreviewMolecule(item.molecule)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#0D1322] border border-[#283757] text-xs font-medium text-[#F1F5F9] hover:border-[#38BDF8]"
+                        className="px-3 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:border-[#7C5CFF]"
                       >
                         Preview 3D
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenInLab(item.molecule)}
-                        className="px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1"
+                        className="px-3.5 py-1.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1"
                       >
                         <span>Open in 3D Lab</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -356,12 +396,12 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
 
           {/* Right Interactive 3D Isomer Preview Stage */}
           <div className="flex-1 flex flex-col min-h-[340px]">
-            <div className="shrink-0 bg-[#0D1322] border-b border-[#283757] px-4 py-2.5 flex items-center justify-between gap-3">
+            <div className="shrink-0 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="font-display text-sm font-semibold text-[#F1F5F9] truncate">
+                <h2 className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
                   {previewMolecule.iupacName}
                 </h2>
-                <p className="text-xs text-[#94A3B8] font-mono-tabular">
+                <p className="text-xs text-[var(--text-secondary)] font-mono-tabular">
                   {previewMolecule.commonName} · {previewMolecule.formula} ·{' '}
                   {previewMolecule.molecularWeight.toFixed(2)} g/mol
                 </p>
@@ -369,8 +409,21 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  aria-pressed={showPlanesPreview}
+                  onClick={() => setShowPlanesPreview((v) => !v)}
+                  className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1 ${
+                    showPlanesPreview
+                      ? 'bg-[#7C5CFF]/15 border-[#7C5CFF]/60 text-[#6D4AFF] dark:text-[#A78BFA]'
+                      : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Planes</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleSaveWithToast(previewMolecule)}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#131B2E] border border-[#283757] text-xs text-[#F1F5F9] hover:border-[#38BDF8] flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:border-[#7C5CFF] flex items-center gap-1"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>Save</span>
@@ -378,7 +431,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenInLab(previewMolecule)}
-                  className="px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1"
+                  className="px-3.5 py-1.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1"
                 >
                   <span>Open in 3D Lab</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -386,10 +439,11 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 min-h-[300px]">
+            <div className="flex-1 min-h-[300px] bg-[#070B14]">
               <MolecularViewport3D
                 molecule={previewMolecule}
                 showOrbitals
+                showHybridPlanes={showPlanesPreview}
                 showChiral
                 showSymmetry={Boolean(
                   previewMolecule.symmetryPlanes && previewMolecule.symmetryPlanes.length > 0,
@@ -402,55 +456,55 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 2: LIVE PUBCHEM LIBRARY + AI DYNAMIC ISOMER GENERATOR */}
+      {/* SUB-TAB 2: LIVE PUBCHEM LIBRARY + RELATED STEREOISOMERS + AI DYNAMIC ISOMER GENERATOR */}
       {subTab === 'pubchem' && (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
           {/* Search Bar & Quick Suggestion Chips */}
-          <div className="bg-[#131B2E] border border-[#283757] rounded-xl p-4 space-y-3">
+          <div className="ios-card p-5 space-y-3.5">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handlePubChemSearch();
               }}
-              className="flex flex-col sm:flex-row gap-2"
+              className="flex flex-col sm:flex-row gap-2.5"
             >
               <label htmlFor="pubchem-search-input" className="sr-only">
                 Search PubChem by common or IUPAC name
               </label>
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-4 top-1/2 -translate-y-1/2" />
                 <input
                   id="pubchem-search-input"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search PubChem by Common or IUPAC name (e.g., Aspirin, Ibuprofen, 2-acetoxybenzoic acid)..."
-                  className="w-full h-10 pl-9 pr-3 rounded-lg bg-[#0D1322] border border-[#283757] text-sm text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none focus:border-[#38BDF8]"
+                  placeholder="Enter any IUPAC or Common Name (e.g., Aspirin, Ibuprofen, 2-Butene, Tartaric Acid)..."
+                  className="w-full h-11 pl-11 pr-4 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#7C5CFF]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={pubchemLoading || !searchQuery.trim()}
-                className="h-10 px-5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                className="h-11 px-6 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap shadow-sm"
               >
                 {pubchemLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Search className="w-4 h-4" />
                 )}
-                <span>Fetch 3D Structure</span>
+                <span>Fetch Structure & Isomers</span>
               </button>
             </form>
 
-            {/* Quick-Search Suggestion Buttons */}
+            {/* Quick-Search Suggestions */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-[#64748B] mr-1">Quick search:</span>
+              <span className="text-xs text-[var(--text-muted)] mr-1">Popular compounds:</span>
               {PUBCHEM_SUGGESTIONS.map((name) => (
                 <button
                   key={name}
                   type="button"
                   onClick={() => void handlePubChemSearch(name)}
-                  className="px-2.5 py-1 rounded-md bg-[#0D1322] hover:bg-[#19243B] border border-[#283757] hover:border-[#38BDF8] text-xs text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
+                  className="px-3 py-1 rounded-full bg-[var(--bg-surface-muted)] hover:bg-[#7C5CFF]/15 border border-[var(--border-hairline)] hover:border-[#7C5CFF]/60 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                 >
                   {name}
                 </button>
@@ -458,150 +512,216 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
             </div>
 
             {pubchemError && (
-              <div className="p-3 rounded-lg bg-[#FB7185]/10 border border-[#FB7185]/40 text-xs text-[#FB7185]">
+              <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185]">
                 {pubchemError}
               </div>
             )}
           </div>
 
-          {/* Loaded PubChem 3D Preview & Actions */}
+          {/* Loaded PubChem 3D Preview & Full Descriptors */}
           {pubchemResult && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-7 rounded-xl overflow-hidden border border-[#283757] bg-[#070B14] min-h-[360px]">
-                <MolecularViewport3D
-                  molecule={pubchemResult}
-                  showOrbitals
-                  showChiral
-                  showHydrogens
-                  testId="pubchem-3d-viewport"
-                />
-              </div>
-
-              <div className="lg:col-span-5 bg-[#131B2E] border border-[#283757] rounded-xl p-5 flex flex-col justify-between space-y-4">
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-xs text-[#38BDF8] font-medium">Live PubChem 3D Conformer</p>
-                    <h2 className="font-display text-xl font-semibold text-[#F1F5F9] mt-1">
-                      {pubchemResult.commonName}
-                    </h2>
-                    <p className="text-xs text-[#94A3B8] mt-1 break-words">
-                      IUPAC: {pubchemResult.iupacName}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5 pt-2">
-                    <div className="p-2.5 rounded-lg bg-[#0D1322] border border-[#283757]">
-                      <p className="text-[11px] text-[#64748B]">Formula</p>
-                      <p className="font-mono-tabular text-sm font-semibold text-[#38BDF8] mt-0.5">
-                        {pubchemResult.formula}
-                      </p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-[#0D1322] border border-[#283757]">
-                      <p className="text-[11px] text-[#64748B]">Molar Mass</p>
-                      <p className="font-mono-tabular text-sm font-semibold text-[#F1F5F9] mt-0.5">
-                        {pubchemResult.molecularWeight.toFixed(2)} g/mol
-                      </p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-[#0D1322] border border-[#283757]">
-                      <p className="text-[11px] text-[#64748B]">Atoms / Bonds</p>
-                      <p className="font-mono-tabular text-xs font-semibold text-[#F1F5F9] mt-0.5">
-                        {pubchemResult.atoms.length} atoms · {pubchemResult.bonds.length} bonds
-                      </p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-[#0D1322] border border-[#283757]">
-                      <p className="text-[11px] text-[#64748B]">Optical Activity</p>
-                      <p className="text-xs font-semibold text-[#34D399] mt-0.5">
-                        {pubchemResult.opticalActivityHint || 'Computed'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {pubchemResult.description && (
-                    <p className="text-xs text-[#94A3B8]">{pubchemResult.description}</p>
-                  )}
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <div className="lg:col-span-7 rounded-[24px] overflow-hidden border border-[var(--border-hairline)] bg-[#070B14] min-h-[380px] shadow-md">
+                  <MolecularViewport3D
+                    molecule={pubchemResult}
+                    showOrbitals
+                    showHybridPlanes
+                    showChiral
+                    showHydrogens
+                    testId="pubchem-3d-viewport"
+                  />
                 </div>
 
-                <div className="space-y-2 pt-3 border-t border-[#283757]">
-                  <button
-                    type="button"
-                    onClick={() => onOpenInLab(pubchemResult)}
-                    className="w-full py-2.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  >
-                    <span>Open in 3D Lab</span>
-                    <ArrowUpRight className="w-4 h-4" />
-                  </button>
-                  <div className="grid grid-cols-2 gap-2">
+                <div className="lg:col-span-5 ios-card p-5 flex flex-col justify-between space-y-4">
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs text-[#6D4AFF] dark:text-[#A78BFA] font-bold">
+                        Live PubChem 3D Conformer {pubchemResult.pubchemCid ? `· CID ${pubchemResult.pubchemCid}` : ''}
+                      </p>
+                      <h2 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">
+                        {pubchemResult.commonName}
+                      </h2>
+                      <p className="text-xs text-[var(--text-secondary)] mt-1 break-words">
+                        IUPAC: {pubchemResult.iupacName}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                        <p className="text-[11px] text-[var(--text-muted)]">Formula</p>
+                        <p className="font-mono-tabular text-sm font-bold text-[#6D4AFF] dark:text-[#A78BFA] mt-0.5">
+                          {pubchemResult.formula}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                        <p className="text-[11px] text-[var(--text-muted)]">Molar Mass</p>
+                        <p className="font-mono-tabular text-sm font-bold text-[var(--text-primary)] mt-0.5">
+                          {pubchemResult.molecularWeight.toFixed(2)} g/mol
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                        <p className="text-[11px] text-[var(--text-muted)]">Optical Activity</p>
+                        <p className="text-xs font-bold text-emerald-600 dark:text-[#34D399] mt-0.5">
+                          {pubchemResult.opticalActivityHint || 'Computed'}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                        <p className="text-[11px] text-[var(--text-muted)]">Polarity (TPSA / XLogP)</p>
+                        <p className="font-mono-tabular text-xs font-bold text-[var(--text-primary)] mt-0.5">
+                          {pubchemResult.tpsa !== null && pubchemResult.tpsa !== undefined
+                            ? `${pubchemResult.tpsa} Å²`
+                            : '—'}{' '}
+                          ·{' '}
+                          {pubchemResult.xlogp !== null && pubchemResult.xlogp !== undefined
+                            ? `LogP ${pubchemResult.xlogp}`
+                            : `${pubchemResult.atoms.length} atoms`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {(pubchemResult.isomericSmiles || pubchemResult.canonicalSmiles) && (
+                      <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] space-y-1">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                          <span>Isomeric SMILES</span>
+                          {pubchemResult.hBondDonorCount !== null &&
+                            pubchemResult.hBondAcceptorCount !== null && (
+                              <span className="font-mono-tabular">
+                                H-Donors {pubchemResult.hBondDonorCount} · Acceptors{' '}
+                                {pubchemResult.hBondAcceptorCount}
+                              </span>
+                            )}
+                        </div>
+                        <p className="font-mono-tabular text-xs text-[var(--text-primary)] break-all">
+                          {pubchemResult.isomericSmiles || pubchemResult.canonicalSmiles}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 pt-3 border-t border-[var(--border-hairline)]">
                     <button
                       type="button"
-                      onClick={() => handleSaveWithToast(pubchemResult)}
-                      className="py-2 rounded-lg bg-[#0D1322] hover:bg-[#19243B] border border-[#283757] text-xs font-medium text-[#F1F5F9] flex items-center justify-center gap-1.5"
+                      onClick={() => onOpenInLab(pubchemResult)}
+                      className="w-full py-2.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm"
                     >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Save to Vault</span>
+                      <span>Open in 3D Lab</span>
+                      <ArrowUpRight className="w-4 h-4" />
                     </button>
-                    <button
-                      type="button"
-                      disabled={aiIsomersLoading}
-                      onClick={() => handleGenerateAiIsomers(pubchemResult)}
-                      className="py-2 rounded-lg bg-[#19243B] hover:bg-[#A78BFA]/20 border border-[#A78BFA]/60 text-xs font-medium text-[#A78BFA] flex items-center justify-center gap-1.5 disabled:opacity-50"
-                    >
-                      {aiIsomersLoading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-3.5 h-3.5" />
-                      )}
-                      <span>Generate Isomers</span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveWithToast(pubchemResult)}
+                        className="py-2 rounded-full bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-1.5"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Save to Vault</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={aiIsomersLoading}
+                        onClick={() => handleGenerateAiIsomers(pubchemResult)}
+                        className="py-2 rounded-full bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 border border-[#7C5CFF]/50 text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA] flex items-center justify-center gap-1.5 disabled:opacity-50"
+                      >
+                        {aiIsomersLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5" />
+                        )}
+                        <span>All Isomers (AI)</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
+
+              {/* PubChem Related Stereoisomers (Same Connectivity) */}
+              {pubchemResult.relatedPubChemIsomers &&
+                pubchemResult.relatedPubChemIsomers.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                      PubChem Related Stereoisomers (Same Connectivity)
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {pubchemResult.relatedPubChemIsomers.map((rel) => (
+                        <div
+                          key={rel.cid}
+                          className="ios-card p-4 flex flex-col justify-between gap-2.5"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-display text-sm font-bold text-[var(--text-primary)] line-clamp-2">
+                                {rel.title}
+                              </p>
+                              <span className="font-mono-tabular text-[11px] text-[#6D4AFF] dark:text-[#A78BFA] shrink-0">
+                                CID {rel.cid}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                              {rel.iupacName}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleLoadPubChemCid(rel.cid)}
+                            className="self-start px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-muted)] hover:bg-[#7C5CFF] hover:text-white border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] transition-colors"
+                          >
+                            Load 3D Stereoisomer
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </div>
           )}
 
           {/* AI Generated Isomers Section */}
           {aiIsomersError && (
-            <div className="p-3 rounded-lg bg-[#FB7185]/10 border border-[#FB7185]/40 text-xs text-[#FB7185]">
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185]">
               {aiIsomersError}
             </div>
           )}
 
           {aiIsomers.length > 0 && (
             <div className="space-y-3">
-              <h3 className="font-display text-base font-semibold text-[#F1F5F9]">
-                AI-Generated Structural & Stereoisomers
+              <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                AI-Generated Structural & Stereoisomers ({aiIsomers.length})
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {aiIsomers.map((iso, i) => (
-                  <div
-                    key={i}
-                    className="bg-[#131B2E] border border-[#283757] rounded-xl p-4 space-y-3"
-                  >
+                  <div key={i} className="ios-card p-4 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-display text-sm font-semibold text-[#F1F5F9]">
+                        <p className="font-display text-sm font-bold text-[var(--text-primary)]">
                           {iso.iupacName}
                         </p>
-                        <p className="text-xs text-[#94A3B8]">
-                          {iso.commonName} · <span className="text-[#A78BFA]">{iso.category}</span>
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          {iso.commonName} ·{' '}
+                          <span className="text-[#6D4AFF] dark:text-[#A78BFA] font-semibold">
+                            {iso.category}
+                          </span>
                         </p>
                       </div>
-                      <span className="font-mono-tabular text-xs text-[#38BDF8]">
+                      <span className="font-mono-tabular text-xs font-semibold text-sky-600 dark:text-[#38BDF8]">
                         {iso.molecule.formula}
                       </span>
                     </div>
-                    <p className="text-xs text-[#94A3B8] leading-relaxed">{iso.keyDifference}</p>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {iso.keyDifference}
+                    </p>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setPubchemResult(iso.molecule)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#0D1322] border border-[#283757] text-xs text-[#F1F5F9] hover:border-[#38BDF8]"
+                        className="px-3 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] hover:border-[#7C5CFF]"
                       >
                         Inspect 3D
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenInLab(iso.molecule)}
-                        className="px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1"
+                        className="px-3.5 py-1.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1"
                       >
                         <span>Load into Lab</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -618,23 +738,23 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
       {/* SUB-TAB 3: LOCAL INDEXEDDB VAULT & GOOGLE DRIVE SYNC STATUS */}
       {subTab === 'vault' && (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
-          <div className="bg-[#131B2E] border border-[#283757] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="ios-card p-5 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <h2 className="font-display text-sm font-semibold text-[#F1F5F9] flex items-center gap-2">
-                <Cloud className="w-4 h-4 text-[#38BDF8]" />
+              <h2 className="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Cloud className="w-4 h-4 text-[#7C5CFF]" />
                 <span>Local IndexedDB Vault & Private Google Drive Backup</span>
               </h2>
-              <p className="text-xs text-[#94A3B8]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 All study compounds and scans are stored locally in IndexedDB.{' '}
                 {lastBackedUpAt
                   ? `Last Google Drive backup: ${new Date(lastBackedUpAt).toLocaleString()}`
-                  : 'Sign in with Google in Backup & Sync to enable automatic private Drive backups.'}
+                  : 'Sign in with Google in Account & Sync to enable automatic private Drive backups.'}
               </p>
             </div>
             <button
               type="button"
               onClick={onOpenSettings}
-              className="px-3 py-2 rounded-lg bg-[#19243B] hover:bg-[#38BDF8]/20 border border-[#38BDF8]/60 text-xs font-medium text-[#38BDF8] flex items-center gap-1.5 whitespace-nowrap"
+              className="px-4 py-2 rounded-full bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 border border-[#7C5CFF]/50 text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA] flex items-center gap-1.5 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Backup / Export JSON</span>
@@ -643,44 +763,46 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
 
           {/* Saved Molecules */}
           <section className="space-y-3">
-            <h3 className="font-display text-sm font-semibold text-[#F1F5F9]">
+            <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
               Saved Molecules ({savedMolecules.length})
             </h3>
             {savedMolecules.length === 0 ? (
-              <div className="p-8 rounded-xl bg-[#131B2E] border border-[#283757] text-center space-y-2">
-                <p className="text-sm text-[#F1F5F9] font-medium">No saved molecules yet</p>
-                <p className="text-xs text-[#94A3B8]">
+              <div className="ios-card p-8 text-center space-y-2">
+                <p className="text-sm text-[var(--text-primary)] font-semibold">
+                  No saved molecules yet
+                </p>
+                <p className="text-xs text-[var(--text-secondary)]">
                   Build a custom compound in the 3D Lab or fetch one from PubChem and click Save.
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {savedMolecules.map((mol) => (
                   <div
                     key={mol.id}
-                    className="p-4 rounded-xl bg-[#131B2E] border border-[#283757] flex flex-col justify-between gap-3"
+                    className="ios-card p-4 flex flex-col justify-between gap-3"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-display text-sm font-semibold text-[#F1F5F9] break-words">
+                        <h4 className="font-display text-sm font-bold text-[var(--text-primary)] break-words">
                           {mol.iupacName}
                         </h4>
-                        <span className="font-mono-tabular text-xs text-[#38BDF8] shrink-0">
+                        <span className="font-mono-tabular text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA] shrink-0">
                           {mol.formula}
                         </span>
                       </div>
-                      <p className="text-xs text-[#94A3B8] mt-0.5">
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                         {mol.commonName} · {mol.molecularWeight.toFixed(2)} g/mol
                       </p>
-                      <p className="text-[11px] text-[#64748B] mt-1">
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
                         {mol.opticalActivityHint || 'Saved Compound'} · {mol.atoms.length} atoms
                       </p>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#283757]/70">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
                       <button
                         type="button"
                         onClick={() => onOpenInLab(mol)}
-                        className="px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1"
+                        className="px-3.5 py-1.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1"
                       >
                         <span>Open in 3D Lab</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -689,7 +811,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
                         type="button"
                         onClick={() => void onDeleteMolecule(mol.id)}
                         aria-label={`Delete ${mol.commonName}`}
-                        className="p-1.5 rounded-lg bg-[#0D1322] border border-[#283757] text-[#FB7185] hover:bg-[#FB7185]/10"
+                        className="p-2 rounded-full bg-rose-500/10 border border-rose-500/35 text-rose-500 dark:text-[#FB7185] hover:bg-rose-500/20"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -702,42 +824,41 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
 
           {/* Saved AI Camera Scans */}
           <section className="space-y-3">
-            <h3 className="font-display text-sm font-semibold text-[#F1F5F9]">
+            <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
               Saved Structure Scans ({savedScans.length})
             </h3>
             {savedScans.length === 0 ? (
-              <div className="p-6 rounded-xl bg-[#131B2E] border border-[#283757] text-center">
-                <p className="text-xs text-[#94A3B8]">
-                  Scanned textbook formulas and whiteboard photos you save will appear here.
+              <div className="ios-card p-6 text-center">
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Scanned textbook formulas and notebook sketches you save will appear here.
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {savedScans.map((scan) => (
-                  <div
-                    key={scan.id}
-                    className="p-4 rounded-xl bg-[#131B2E] border border-[#283757] space-y-2.5"
-                  >
+                  <div key={scan.id} className="ios-card p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="font-display text-sm font-semibold text-[#F1F5F9]">
+                        <h4 className="font-display text-sm font-bold text-[var(--text-primary)]">
                           {scan.iupacName}
                         </h4>
-                        <p className="text-xs text-[#94A3B8]">
+                        <p className="text-xs text-[var(--text-secondary)]">
                           {scan.commonName} ·{' '}
-                          <span className="font-mono-tabular text-[#38BDF8]">{scan.formula}</span>
+                          <span className="font-mono-tabular font-semibold text-[#6D4AFF] dark:text-[#A78BFA]">
+                            {scan.formula}
+                          </span>
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void onDeleteScan(scan.id)}
                         aria-label={`Delete scan ${scan.commonName}`}
-                        className="p-1.5 rounded-lg bg-[#0D1322] border border-[#283757] text-[#FB7185] hover:bg-[#FB7185]/10"
+                        className="p-2 rounded-full bg-rose-500/10 border border-rose-500/35 text-rose-500 dark:text-[#FB7185]"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <p className="text-xs text-[#94A3B8] line-clamp-2">
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
                       {scan.propertiesSummary}
                     </p>
                     <button
@@ -760,7 +881,7 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
                           description: scan.stereochemistrySummary,
                         });
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold inline-flex items-center gap-1"
+                      className="px-3.5 py-1.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <span>Open 3D Model in Lab</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />

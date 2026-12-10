@@ -883,30 +883,45 @@ function findOptimalVseprDirection(
 }
 
 export const BUILDER_PIECES: BuilderPiece[] = [
-  // Functional Groups (7)
+  // Functional Groups (10)
   { id: 'OH', label: '-OH', formulaTag: 'OH', name: 'Hydroxyl', category: 'functional' },
   { id: 'CHO', label: '-CHO', formulaTag: 'CHO', name: 'Aldehyde', category: 'functional' },
   { id: 'COOH', label: '-COOH', formulaTag: 'COOH', name: 'Carboxylic', category: 'functional' },
+  { id: 'ACETYL', label: '-COCH₃', formulaTag: 'C2H3O', name: 'Ketone / Acetyl', category: 'functional' },
+  { id: 'ESTER', label: '-COOCH₃', formulaTag: 'C2H3O2', name: 'Methyl Ester', category: 'functional' },
+  { id: 'AMIDE', label: '-CONH₂', formulaTag: 'CH2NO', name: 'Amide', category: 'functional' },
   { id: 'NH2', label: '-NH₂', formulaTag: 'NH2', name: 'Amine', category: 'functional' },
   { id: 'NO2', label: '-NO₂', formulaTag: 'NO2', name: 'Nitro', category: 'functional' },
   { id: 'CN', label: '-C≡N', formulaTag: 'CN', name: 'Cyano', category: 'functional' },
   { id: 'OCH3', label: '-OCH₃', formulaTag: 'OCH3', name: 'Methoxy', category: 'functional' },
-  // Puzzle Blocks (6)
-  { id: 'CH3', label: '-CH₃', formulaTag: 'CH3', name: 'Methyl', category: 'block' },
-  { id: 'C2H5', label: '-C₂H₅', formulaTag: 'C2H5', name: 'Ethyl', category: 'block' },
-  { id: 'VINYL', label: '-CH=CH₂', formulaTag: 'C2H3', name: 'Vinyl', category: 'block' },
-  { id: 'ETHYNYL', label: '-C≡CH', formulaTag: 'C2H', name: 'Ethynyl', category: 'block' },
-  { id: 'ACETYL', label: '-COCH₃', formulaTag: 'C2H3O', name: 'Acetyl', category: 'block' },
-  { id: 'PHENYL', label: '-C₆H₅', formulaTag: 'C6H5', name: 'Phenyl Ring', category: 'block' },
-  // Individual Atoms (9)
+
+  // Predefined Chains (7)
+  { id: 'CH3', label: '-CH₃', formulaTag: 'CH3', name: 'Methyl', category: 'chain' },
+  { id: 'C2H5', label: '-C₂H₅', formulaTag: 'C2H5', name: 'Ethyl', category: 'chain' },
+  { id: 'PROPYL', label: '-C₃H₇', formulaTag: 'C3H7', name: 'n-Propyl', category: 'chain' },
+  { id: 'ISOPROPYL', label: '-iPr', formulaTag: 'C3H7', name: 'Isopropyl', category: 'chain' },
+  { id: 'TBUTYL', label: '-tBu', formulaTag: 'C4H9', name: 'tert-Butyl', category: 'chain' },
+  { id: 'VINYL', label: '-CH=CH₂', formulaTag: 'C2H3', name: 'Vinyl (sp²)', category: 'chain' },
+  { id: 'ETHYNYL', label: '-C≡CH', formulaTag: 'C2H', name: 'Ethynyl (sp)', category: 'chain' },
+
+  // Rings & Heterocycles (6)
+  { id: 'PHENYL', label: '-C₆H₅', formulaTag: 'C6H5', name: 'Benzene Ring', category: 'ring' },
+  { id: 'CYCLOHEXYL', label: 'c-C₆H₁₁', formulaTag: 'C6H11', name: 'Cyclohexyl', category: 'ring' },
+  { id: 'CYCLOPENTYL', label: 'c-C₅H₉', formulaTag: 'C5H9', name: 'Cyclopentyl', category: 'ring' },
+  { id: 'CYCLOPROPYL', label: 'c-C₃H₅', formulaTag: 'C3H5', name: 'Cyclopropyl', category: 'ring' },
+  { id: 'PYRIDYL', label: 'Pyridyl', formulaTag: 'C5H4N', name: 'Pyridine Ring', category: 'ring' },
+  { id: 'EPOXIDE', label: 'Oxirane', formulaTag: 'C2H3O', name: 'Epoxide Ring', category: 'ring' },
+
+  // Heteroatoms & Halogens (10)
   { id: 'C', label: 'C', formulaTag: 'C', name: 'Carbon', category: 'atom' },
+  { id: 'N', label: 'N', formulaTag: 'N', name: 'Nitrogen', category: 'atom' },
+  { id: 'O', label: 'O', formulaTag: 'O', name: 'Oxygen', category: 'atom' },
+  { id: 'SH', label: '-SH', formulaTag: 'SH', name: 'Sulfur / Thiol', category: 'atom' },
+  { id: 'P', label: 'P', formulaTag: 'P', name: 'Phosphorus', category: 'atom' },
+  { id: 'F', label: '-F', formulaTag: 'F', name: 'Fluorine', category: 'atom' },
   { id: 'Cl', label: '-Cl', formulaTag: 'Cl', name: 'Chlorine', category: 'atom' },
   { id: 'Br', label: '-Br', formulaTag: 'Br', name: 'Bromine', category: 'atom' },
-  { id: 'F', label: '-F', formulaTag: 'F', name: 'Fluorine', category: 'atom' },
   { id: 'I', label: '-I', formulaTag: 'I', name: 'Iodine', category: 'atom' },
-  { id: 'O', label: 'O', formulaTag: 'O', name: 'Oxygen', category: 'atom' },
-  { id: 'N', label: 'N', formulaTag: 'N', name: 'Nitrogen', category: 'atom' },
-  { id: 'SH', label: '-SH', formulaTag: 'SH', name: 'Thiol', category: 'atom' },
   { id: 'H', label: 'H', formulaTag: 'H', name: 'Hydrogen', category: 'atom' },
 ];
 
@@ -961,28 +976,15 @@ export function attachBuilderPiece(
       .reduce((sum, b) => sum + b.order, 0);
 
   const maxVal = getStandardValence(anchor.element);
-  const effectiveOrder: 1 | 2 | 3 =
-    pieceId === 'H' ||
-    pieceId === 'Cl' ||
-    pieceId === 'Br' ||
-    pieceId === 'F' ||
-    pieceId === 'I' ||
-    pieceId === 'OH' ||
-    pieceId === 'NH2' ||
-    pieceId === 'SH' ||
-    pieceId === 'CH3' ||
-    pieceId === 'C2H5' ||
-    pieceId === 'CHO' ||
-    pieceId === 'COOH' ||
-    pieceId === 'NO2' ||
-    pieceId === 'CN' ||
-    pieceId === 'OCH3' ||
-    pieceId === 'VINYL' ||
-    pieceId === 'ETHYNYL' ||
-    pieceId === 'ACETYL' ||
-    pieceId === 'PHENYL'
-      ? 1
-      : requestedOrder;
+  const singleBondOnlyPieces = new Set([
+    'H', 'Cl', 'Br', 'F', 'I', 'OH', 'NH2', 'SH', 'CH3', 'C2H5', 'PROPYL',
+    'ISOPROPYL', 'TBUTYL', 'CHO', 'COOH', 'ESTER', 'AMIDE', 'NO2', 'CN',
+    'OCH3', 'VINYL', 'ETHYNYL', 'ACETYL', 'PHENYL', 'CYCLOHEXYL',
+    'CYCLOPENTYL', 'CYCLOPROPYL', 'PYRIDYL', 'EPOXIDE',
+  ]);
+  const effectiveOrder: 1 | 2 | 3 = singleBondOnlyPieces.has(pieceId)
+    ? 1
+    : requestedOrder;
 
   while (getUsedValence(anchor.id) + effectiveOrder > maxVal) {
     const hBond = bonds.find((b) => {
@@ -1277,6 +1279,222 @@ export function attachBuilderPiece(
       }
       break;
     }
+    case 'ESTER': {
+      const c1 = addAtom('C', offset(anchor, dir, 1.51));
+      addBond(anchor.id, c1.id, 1, requestedStereo);
+      const o1Dir = normalizeVec({
+        x: dir.x * 0.5 + u.x * 0.866,
+        y: dir.y * 0.5 + u.y * 0.866,
+        z: dir.z * 0.5 + u.z * 0.866,
+      });
+      const o2Dir = normalizeVec({
+        x: dir.x * 0.5 - u.x * 0.866,
+        y: dir.y * 0.5 - u.y * 0.866,
+        z: dir.z * 0.5 - u.z * 0.866,
+      });
+      addBond(c1.id, addAtom('O', offset(c1, o1Dir, 1.22)).id, 2);
+      const o2 = addAtom('O', offset(c1, o2Dir, 1.36));
+      addBond(c1.id, o2.id, 1);
+      const cMe = addAtom('C', offset(o2, dir, 1.43));
+      addBond(o2.id, cMe.id, 1);
+      addImplicitH(cMe, dir, 3);
+      break;
+    }
+    case 'AMIDE': {
+      const c1 = addAtom('C', offset(anchor, dir, 1.51));
+      addBond(anchor.id, c1.id, 1, requestedStereo);
+      const oDir = normalizeVec({
+        x: dir.x * 0.5 + u.x * 0.866,
+        y: dir.y * 0.5 + u.y * 0.866,
+        z: dir.z * 0.5 + u.z * 0.866,
+      });
+      const nDir = normalizeVec({
+        x: dir.x * 0.5 - u.x * 0.866,
+        y: dir.y * 0.5 - u.y * 0.866,
+        z: dir.z * 0.5 - u.z * 0.866,
+      });
+      addBond(c1.id, addAtom('O', offset(c1, oDir, 1.23)).id, 2);
+      const n = addAtom('N', offset(c1, nDir, 1.35));
+      addBond(c1.id, n.id, 1);
+      addImplicitH(n, nDir, 2);
+      break;
+    }
+    case 'PROPYL': {
+      const c1 = addAtom('C', offset(anchor, dir, 1.54));
+      addBond(anchor.id, c1.id, 1, requestedStereo);
+      const d2 = normalizeVec({
+        x: dir.x * 0.35 + u.x * 0.93,
+        y: dir.y * 0.35 + u.y * 0.93,
+        z: dir.z * 0.35 + u.z * 0.93,
+      });
+      const c2 = addAtom('C', offset(c1, d2, 1.54));
+      addBond(c1.id, c2.id, 1);
+      const d3 = normalizeVec({
+        x: dir.x * 0.92 - u.x * 0.38,
+        y: dir.y * 0.92 - u.y * 0.38,
+        z: dir.z * 0.92 - u.z * 0.38,
+      });
+      const c3 = addAtom('C', offset(c2, d3, 1.54));
+      addBond(c2.id, c3.id, 1);
+      addImplicitH(c1, dir, 2);
+      addImplicitH(c2, d2, 2);
+      addImplicitH(c3, d3, 3);
+      break;
+    }
+    case 'ISOPROPYL': {
+      const c1 = addAtom('C', offset(anchor, dir, 1.54));
+      addBond(anchor.id, c1.id, 1, requestedStereo);
+      const m1Dir = normalizeVec({
+        x: dir.x * 0.34 + u.x * 0.82 + v.x * 0.45,
+        y: dir.y * 0.34 + u.y * 0.82 + v.y * 0.45,
+        z: dir.z * 0.34 + u.z * 0.82 + v.z * 0.45,
+      });
+      const m2Dir = normalizeVec({
+        x: dir.x * 0.34 - u.x * 0.82 + v.x * 0.45,
+        y: dir.y * 0.34 - u.y * 0.82 + v.y * 0.45,
+        z: dir.z * 0.34 - u.z * 0.82 + v.z * 0.45,
+      });
+      const hDir = normalizeVec({
+        x: dir.x * 0.34 - v.x * 0.94,
+        y: dir.y * 0.34 - v.y * 0.94,
+        z: dir.z * 0.34 - v.z * 0.94,
+      });
+      const m1 = addAtom('C', offset(c1, m1Dir, 1.54));
+      const m2 = addAtom('C', offset(c1, m2Dir, 1.54));
+      addBond(c1.id, m1.id, 1);
+      addBond(c1.id, m2.id, 1);
+      addBond(c1.id, addAtom('H', offset(c1, hDir, 1.09)).id, 1);
+      addImplicitH(m1, m1Dir, 3);
+      addImplicitH(m2, m2Dir, 3);
+      break;
+    }
+    case 'TBUTYL': {
+      const c1 = addAtom('C', offset(anchor, dir, 1.54));
+      addBond(anchor.id, c1.id, 1, requestedStereo);
+      for (let i = 0; i < 3; i++) {
+        const phi = (i * 2 * Math.PI) / 3 + 0.3;
+        const mDir = normalizeVec({
+          x: dir.x * 0.33 + (u.x * Math.cos(phi) + v.x * Math.sin(phi)) * 0.94,
+          y: dir.y * 0.33 + (u.y * Math.cos(phi) + v.y * Math.sin(phi)) * 0.94,
+          z: dir.z * 0.33 + (u.z * Math.cos(phi) + v.z * Math.sin(phi)) * 0.94,
+        });
+        const mc = addAtom('C', offset(c1, mDir, 1.54));
+        addBond(c1.id, mc.id, 1);
+        addImplicitH(mc, mDir, 3);
+      }
+      break;
+    }
+    case 'CYCLOHEXYL': {
+      const r = 1.46;
+      const centerPos = offset(anchor, dir, 1.54 + r);
+      const ringCarbons: Atom3D[] = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3 + Math.PI;
+        const pucker = i % 2 === 0 ? 0.24 : -0.24;
+        const radial = {
+          x: dir.x * Math.cos(angle) + u.x * Math.sin(angle),
+          y: dir.y * Math.cos(angle) + u.y * Math.sin(angle),
+          z: dir.z * Math.cos(angle) + u.z * Math.sin(angle),
+        };
+        const pos = {
+          x: centerPos.x + radial.x * r + v.x * pucker,
+          y: centerPos.y + radial.y * r + v.y * pucker,
+          z: centerPos.z + radial.z * r + v.z * pucker,
+        };
+        const c = addAtom('C', pos);
+        ringCarbons.push(c);
+        if (i === 0) {
+          addBond(c.id, addAtom('H', offset(c, v, 1.09)).id, 1);
+        } else {
+          addBond(c.id, addAtom('H', offset(c, radial, 1.09)).id, 1);
+          addBond(
+            c.id,
+            addAtom('H', offset(c, { x: v.x * (i % 2 === 0 ? 1 : -1), y: v.y * (i % 2 === 0 ? 1 : -1), z: v.z * (i % 2 === 0 ? 1 : -1) }, 1.09)).id,
+            1,
+          );
+        }
+      }
+      addBond(anchor.id, ringCarbons[0].id, 1, requestedStereo);
+      for (let i = 0; i < 6; i++) {
+        addBond(ringCarbons[i].id, ringCarbons[(i + 1) % 6].id, 1);
+      }
+      break;
+    }
+    case 'CYCLOPENTYL': {
+      const r = 1.31;
+      const centerPos = offset(anchor, dir, 1.54 + r);
+      const ringCarbons: Atom3D[] = [];
+      for (let i = 0; i < 5; i++) {
+        const angle = (i * 2 * Math.PI) / 5 + Math.PI;
+        const radial = {
+          x: dir.x * Math.cos(angle) + u.x * Math.sin(angle),
+          y: dir.y * Math.cos(angle) + u.y * Math.sin(angle),
+          z: dir.z * Math.cos(angle) + u.z * Math.sin(angle),
+        };
+        const c = addAtom('C', offset(centerPos, radial, r));
+        ringCarbons.push(c);
+        if (i === 0) {
+          addBond(c.id, addAtom('H', offset(c, v, 1.09)).id, 1);
+        } else {
+          addBond(c.id, addAtom('H', offset(c, normalizeVec({ x: radial.x + v.x * 0.7, y: radial.y + v.y * 0.7, z: radial.z + v.z * 0.7 }), 1.09)).id, 1);
+          addBond(c.id, addAtom('H', offset(c, normalizeVec({ x: radial.x - v.x * 0.7, y: radial.y - v.y * 0.7, z: radial.z - v.z * 0.7 }), 1.09)).id, 1);
+        }
+      }
+      addBond(anchor.id, ringCarbons[0].id, 1, requestedStereo);
+      for (let i = 0; i < 5; i++) {
+        addBond(ringCarbons[i].id, ringCarbons[(i + 1) % 5].id, 1);
+      }
+      break;
+    }
+    case 'CYCLOPROPYL': {
+      const c1 = addAtom('C', offset(anchor, dir, 1.51));
+      addBond(anchor.id, c1.id, 1, requestedStereo);
+      const c2 = addAtom('C', offset(c1, normalizeVec({ x: dir.x * 0.866 + u.x * 0.5, y: dir.y * 0.866 + u.y * 0.5, z: dir.z * 0.866 + u.z * 0.5 }), 1.51));
+      const c3 = addAtom('C', offset(c1, normalizeVec({ x: dir.x * 0.866 - u.x * 0.5, y: dir.y * 0.866 - u.y * 0.5, z: dir.z * 0.866 - u.z * 0.5 }), 1.51));
+      addBond(c1.id, c2.id, 1);
+      addBond(c1.id, c3.id, 1);
+      addBond(c2.id, c3.id, 1);
+      addBond(c1.id, addAtom('H', offset(c1, v, 1.08)).id, 1);
+      addImplicitH(c2, u, 2);
+      addImplicitH(c3, { x: -u.x, y: -u.y, z: -u.z }, 2);
+      break;
+    }
+    case 'PYRIDYL': {
+      const r = 1.39;
+      const centerPos = offset(anchor, dir, 1.5 + r);
+      const ringAtoms: Atom3D[] = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3 + Math.PI;
+        const radial = {
+          x: dir.x * Math.cos(angle) + u.x * Math.sin(angle),
+          y: dir.y * Math.cos(angle) + u.y * Math.sin(angle),
+          z: dir.z * Math.cos(angle) + u.z * Math.sin(angle),
+        };
+        const el = i === 3 ? 'N' : 'C';
+        const atom = addAtom(el, offset(centerPos, radial, r));
+        ringAtoms.push(atom);
+        if (i > 0 && el === 'C') {
+          addBond(atom.id, addAtom('H', offset(atom, radial, 1.09)).id, 1);
+        }
+      }
+      addBond(anchor.id, ringAtoms[0].id, 1, requestedStereo);
+      for (let i = 0; i < 6; i++) {
+        addBond(ringAtoms[i].id, ringAtoms[(i + 1) % 6].id, i % 2 === 0 ? 2 : 1);
+      }
+      break;
+    }
+    case 'EPOXIDE': {
+      const c1 = addAtom('C', offset(anchor, dir, 1.51));
+      addBond(anchor.id, c1.id, 1, requestedStereo);
+      const c2 = addAtom('C', offset(c1, normalizeVec({ x: dir.x * 0.866 + u.x * 0.5, y: dir.y * 0.866 + u.y * 0.5, z: dir.z * 0.866 + u.z * 0.5 }), 1.47));
+      const ox = addAtom('O', offset(c1, normalizeVec({ x: dir.x * 0.866 - u.x * 0.5, y: dir.y * 0.866 - u.y * 0.5, z: dir.z * 0.866 - u.z * 0.5 }), 1.44));
+      addBond(c1.id, c2.id, 1);
+      addBond(c1.id, ox.id, 1);
+      addBond(c2.id, ox.id, 1);
+      addBond(c1.id, addAtom('H', offset(c1, v, 1.09)).id, 1);
+      addImplicitH(c2, u, 2);
+      break;
+    }
     default: {
       // Individual atom: C, Cl, Br, F, I, O, N, H
       const el = pieceId;
@@ -1415,3 +1633,196 @@ export function computeOpticalRotationMetrics(params: {
     minorEnantiomerPct: Number(minor.toFixed(2)),
   };
 }
+
+/**
+ * Flips an alkene C=C bond between cis (Z) and trans (E) by rotating one sp2 carbon's substituents
+ * 180 degrees around the C=C bond axis.
+ */
+export function flipAlkeneCisTrans(molecule: Molecule3D): Molecule3D {
+  const { atomById, neighbors } = getAdjacency(molecule.atoms, molecule.bonds);
+  const ccBond = molecule.bonds.find((b) => {
+    if (b.order !== 2) return false;
+    const a = atomById.get(b.fromId);
+    const c = atomById.get(b.toId);
+    return a?.element === 'C' && c?.element === 'C';
+  });
+  if (!ccBond) return molecule;
+
+  const pivotA = atomById.get(ccBond.fromId)!;
+  const pivotB = atomById.get(ccBond.toId)!;
+
+  // Collect subgraph connected to pivotB without crossing the C=C bond
+  const visited = new Set<number>([pivotA.id, pivotB.id]);
+  const rotateIds = new Set<number>();
+  const queue = (neighbors.get(pivotB.id) || [])
+    .map((e) => e.id)
+    .filter((id) => id !== pivotA.id);
+
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    if (visited.has(curr)) continue;
+    visited.add(curr);
+    rotateIds.add(curr);
+    for (const n of neighbors.get(curr) || []) {
+      if (!visited.has(n.id)) queue.push(n.id);
+    }
+  }
+
+  // If the double bond is in a ring (subgraph reaches pivotA), skip
+  if (rotateIds.size === 0) return molecule;
+
+  const axis = normalizeVec({
+    x: pivotB.x - pivotA.x,
+    y: pivotB.y - pivotA.y,
+    z: pivotB.z - pivotA.z,
+  });
+
+  const nextAtoms = molecule.atoms.map((a) => {
+    if (!rotateIds.has(a.id)) return a;
+    const rx = a.x - pivotB.x;
+    const ry = a.y - pivotB.y;
+    const rz = a.z - pivotB.z;
+    const dot = rx * axis.x + ry * axis.y + rz * axis.z;
+    return {
+      ...a,
+      x: Number((pivotB.x + 2 * dot * axis.x - rx).toFixed(4)),
+      y: Number((pivotB.y + 2 * dot * axis.y - ry).toFixed(4)),
+      z: Number((pivotB.z + 2 * dot * axis.z - rz).toFixed(4)),
+    };
+  });
+
+  const { annotatedAtoms, summary } = analyzeLocalStereochemistry(
+    nextAtoms,
+    molecule.bonds,
+  );
+  const targetGeo = summary.geometricConfig;
+  const cleanedIupac = molecule.iupacName.replace(/\s*\(\((E|Z)\)\s*\/\s*(trans|cis)\)|\s*\((E|Z)\s*\/\s*(trans|cis)\)/g, '').trim();
+  let nextIupac = cleanedIupac;
+  let nextCommon = molecule.commonName;
+
+  if (targetGeo === 'E') {
+    if (/\((\d*)Z\)/.test(cleanedIupac)) {
+      nextIupac = cleanedIupac.replace(/\((\d*)Z\)/, '($1E)');
+    } else if (!/\((\d*)E\)/.test(cleanedIupac)) {
+      nextIupac = `${cleanedIupac} ((E) / trans)`;
+    }
+    if (/\bcis\b/i.test(molecule.commonName)) {
+      nextCommon = molecule.commonName.replace(/\bcis\b/i, (m) => (m[0] === 'C' ? 'Trans' : 'trans'));
+    } else if (!/\btrans\b/i.test(molecule.commonName)) {
+      nextCommon = '(E) / trans Isomer';
+    }
+  } else if (targetGeo === 'Z') {
+    if (/\((\d*)E\)/.test(cleanedIupac)) {
+      nextIupac = cleanedIupac.replace(/\((\d*)E\)/, '($1Z)');
+    } else if (!/\((\d*)Z\)/.test(cleanedIupac)) {
+      nextIupac = `${cleanedIupac} ((Z) / cis)`;
+    }
+    if (/\btrans\b/i.test(molecule.commonName)) {
+      nextCommon = molecule.commonName.replace(/\btrans\b/i, (m) => (m[0] === 'T' ? 'Cis' : 'cis'));
+    } else if (!/\bcis\b/i.test(molecule.commonName)) {
+      nextCommon = '(Z) / cis Isomer';
+    }
+  }
+
+  const nextDescription =
+    targetGeo === 'E'
+      ? 'Flipped to (E) / trans configuration: higher-priority substituents sit on opposite sides of the emerald C=C dividing axis, reducing steric hindrance and dipole moment.'
+      : targetGeo === 'Z'
+        ? 'Flipped to (Z) / cis configuration: higher-priority substituents sit on the same side of the emerald C=C dividing axis, increasing net dipole moment and steric interaction.'
+        : molecule.description;
+
+  return {
+    ...molecule,
+    id: `flipped_${Date.now()}`,
+    iupacName: nextIupac,
+    commonName: nextCommon,
+    atoms: annotatedAtoms,
+    formula: summary.formula,
+    molecularWeight: summary.molecularWeight,
+    geometricHint: summary.geometricConfig !== 'None' ? summary.geometricConfig : undefined,
+    description: nextDescription,
+    source: 'BUILDER',
+  };
+}
+
+/**
+ * Computes torsional + steric potential energy (kJ/mol) vs dihedral angle for Newman Projection Lab.
+ */
+export function computeNewmanPotentialEnergy(
+  dihedralDeg: number,
+  system: 'ethane' | 'butane',
+): {
+  energyKjMol: number;
+  conformationName: string;
+  stabilityNote: string;
+} {
+  const norm = ((dihedralDeg % 360) + 360) % 360;
+  const rad = (norm * Math.PI) / 180;
+
+  if (system === 'ethane') {
+    // Pure 3-fold torsional barrier: 0 kJ/mol staggered (60, 180, 300), 12.0 kJ/mol eclipsed (0, 120, 240)
+    const energy = 6.0 * (1 + Math.cos(3 * rad));
+    const mod120 = norm % 120;
+    const isEclipsed = mod120 < 20 || mod120 > 100;
+    const isStaggered = mod120 > 40 && mod120 < 80;
+    return {
+      energyKjMol: Number(energy.toFixed(2)),
+      conformationName: isEclipsed
+        ? 'Eclipsed (High Torsional Strain)'
+        : isStaggered
+          ? 'Staggered (Lowest Energy)'
+          : 'Skew / Intermediate',
+      stabilityNote: isStaggered
+        ? 'C–H bonding orbitals align anti-periplanar to adjacent C–H σ* orbitals (hyperconjugative stabilization).'
+        : 'Adjacent C–H electron clouds directly overlap, creating 12.0 kJ/mol of torsional strain.',
+    };
+  }
+
+  // n-Butane (C2–C3 rotation): Anti=0 (180°), Gauche=3.8 (60°/300°), Eclipsed=16 (120°/240°), Fully Eclipsed=19 (0°)
+  const energy =
+    8.9 +
+    2.6 * Math.cos(rad) +
+    1.1 * Math.cos(2 * rad) +
+    6.4 * Math.cos(3 * rad);
+  const clamped = Math.max(0, energy);
+
+  if (norm <= 20 || norm >= 340) {
+    return {
+      energyKjMol: Number(clamped.toFixed(2)),
+      conformationName: 'Fully Eclipsed (Syn-Periplanar)',
+      stabilityNote:
+        'Two bulky -CH₃ groups directly collide (steric + torsional strain ≈ 19 kJ/mol maximum).',
+    };
+  }
+  if (norm >= 160 && norm <= 200) {
+    return {
+      energyKjMol: Number(clamped.toFixed(2)),
+      conformationName: 'Anti-Staggered (Global Minimum)',
+      stabilityNote:
+        'Bulky -CH₃ groups are 180° apart — zero steric clash and zero torsional strain (0 kJ/mol).',
+    };
+  }
+  if ((norm >= 40 && norm <= 80) || (norm >= 280 && norm <= 320)) {
+    return {
+      energyKjMol: Number(clamped.toFixed(2)),
+      conformationName: 'Gauche-Staggered (Local Minimum)',
+      stabilityNote:
+        'Staggered bonds minimize torsional strain, with slight 3.8 kJ/mol van der Waals repulsion between 60° methyls.',
+    };
+  }
+  if ((norm >= 100 && norm <= 140) || (norm >= 220 && norm <= 260)) {
+    return {
+      energyKjMol: Number(clamped.toFixed(2)),
+      conformationName: 'Partially Eclipsed (CH₃ / H)',
+      stabilityNote:
+        'Two CH₃–H eclipsing interactions plus one H–H overlap raise energy to ~16 kJ/mol.',
+    };
+  }
+  return {
+    energyKjMol: Number(clamped.toFixed(2)),
+    conformationName: 'Skew Conformer',
+    stabilityNote:
+      'Transitioning freely across C–C σ-bond rotation (room-temperature thermal energy easily overcomes 19 kJ/mol).',
+  };
+}
+

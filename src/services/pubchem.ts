@@ -1,4 +1,9 @@
-import type { Atom3D, Bond3D, Molecule3D } from '../types/chemistry';
+import type {
+  Atom3D,
+  Bond3D,
+  Molecule3D,
+  PubChemRelatedIsomer,
+} from '../types/chemistry';
 import { ATOMIC_NUMBER_TO_SYMBOL } from '../chemistry/elements';
 import { analyzeLocalStereochemistry, centerAtoms } from '../chemistry/engine';
 
@@ -13,6 +18,8 @@ export const PUBCHEM_SUGGESTIONS = [
   '2-Butene',
   'Maleic Acid',
   'Fumaric Acid',
+  'Tartaric Acid',
+  'Paracetamol',
 ];
 
 function pickBestCommonName(synonyms: string[], fallbackTitle: string): string {
@@ -54,7 +61,6 @@ function parsePubChemRecord(
   const rawAtoms: Atom3D[] = aids.map((aid, idx) => {
     aidToIndex.set(aid, idx);
     const el = ATOMIC_NUMBER_TO_SYMBOL[elements[idx]] ?? 'C';
-    // Graceful subtle z-depth relief if falling back to 2D coordinates
     const zVal = is2D
       ? Number(((idx % 2 === 0 ? 1 : -1) * 0.08).toFixed(3))
       : Number((zs[idx] ?? 0).toFixed(4));
@@ -78,8 +84,7 @@ function parsePubChemRecord(
     const toId = aidToIndex.get(aid2[i]);
     if (fromId === undefined || toId === undefined) continue;
     const rawOrder = orders[i] ?? 1;
-    const order: 1 | 2 | 3 =
-      rawOrder === 3 ? 3 : rawOrder === 2 ? 2 : 1;
+    const order: 1 | 2 | 3 = rawOrder === 3 ? 3 : rawOrder === 2 ? 2 : 1;
     bonds.push({ fromId, toId, order, stereo: 'NONE' });
   }
 
@@ -88,6 +93,101 @@ function parsePubChemRecord(
   return { atoms: annotatedAtoms, bonds };
 }
 
+async function fetchRelatedStereoisomers(cid: number): Promise<PubChemRelatedIsomer[]> {
+  try {
+    const idRes = await fetch(
+      `${PUBCHEM_BASE}/compound/fastidentity/cid/${cid}/cids/JSON?identity_type=same_connectivity`,
+    );
+    if (!idRes.ok) return [];
+    const idJson = await idRes.json();
+    const allCids: number[] = idJson?.IdentifierList?.CID ?? [];
+    const otherCids = allCids.filter((c) => c !== cid).slice(0, 5);
+    if (otherCids.length === 0) return [];
+
+    const propRes = await fetch(
+      `${PUBCHEM_BASE}/compound/cid/${otherCids.join(',')}/property/IUPACName,Title,MolecularFormula,IsomericSMILES/JSON`,
+    );
+    if (!propRes.ok) return [];
+    const propJson = await propRes.json();
+    const rows = propJson?.PropertyTable?.Properties ?? [];
+    return rows.map((row: any) => ({
+      cid: Number(row.CID),
+      iupacName: String(row.IUPACName || row.Title || `CID ${row.CID}`),
+      title: String(row.Title || row.IUPACName || `CID ${row.CID}`),
+      formula: String(row.MolecularFormula || ''),
+      isomericSmiles: row.IsomericSMILES ? String(row.IsomericSMILES) : undefined,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function buildMoleculeFromPubChemProps(props: any, fallbackQuery: string): Promise<Molecule3D> {
+  const cid: number = props.CID;
+  const iupacName: string = props.IUPACName || props.Title || fallbackQuery;
+  const fallbackTitle: string = props.Title || fallbackQuery;
+
+  // Fetch common name, related stereoisomers, and 3D coordinates in parallel
+  const [commonName, relatedPubChemIsomers, coordsResult] = await Promise.all([
+    (async () => {
+      try {
+        const synRes = await fetch(`${PUBCHEM_BASE}/compound/cid/${cid}/synonyms/JSON`);
+        if (synRes.ok) {
+          const synJson = await synRes.json();
+          const syns: string[] = synJson?.InformationList?.Information?.[0]?.Synonym ?? [];
+          return pickBestCommonName(syns, fallbackTitle);
+        }
+      } catch {
+        // non-fatal
+      }
+      return fallbackTitle;
+    })(),
+    fetchRelatedStereoisomers(cid),
+    (async () => {
+      const res3d = await fetch(`${PUBCHEM_BASE}/compound/cid/${cid}/JSON?record_type=3d`);
+      if (res3d.ok) {
+        const json3d = await res3d.json();
+        return { parsed: parsePubChemRecord(json3d, false), isFallback2D: false };
+      }
+      const res2d = await fetch(`${PUBCHEM_BASE}/compound/cid/${cid}/JSON`);
+      if (!res2d.ok) {
+        throw new Error(`Could not retrieve 3D or 2D coordinates for CID ${cid}.`);
+      }
+      const json2d = await res2d.json();
+      return { parsed: parsePubChemRecord(json2d, true), isFallback2D: true };
+    })(),
+  ]);
+
+  const { parsed, isFallback2D } = coordsResult;
+  const { summary } = analyzeLocalStereochemistry(parsed.atoms, parsed.bonds);
+
+  return {
+    id: `pubchem_${cid}`,
+    pubchemCid: cid,
+    iupacName,
+    commonName,
+    formula: props.MolecularFormula || summary.formula,
+    molecularWeight: Number(props.MolecularWeight) || summary.molecularWeight,
+    canonicalSmiles: props.CanonicalSMILES || props.ConnectivitySMILES || undefined,
+    isomericSmiles: props.IsomericSMILES || props.SMILES || undefined,
+    xlogp: typeof props.XLogP === 'number' ? props.XLogP : null,
+    tpsa: typeof props.TPSA === 'number' ? props.TPSA : null,
+    hBondDonorCount: typeof props.HBondDonorCount === 'number' ? props.HBondDonorCount : null,
+    hBondAcceptorCount:
+      typeof props.HBondAcceptorCount === 'number' ? props.HBondAcceptorCount : null,
+    relatedPubChemIsomers,
+    atoms: parsed.atoms,
+    bonds: parsed.bonds,
+    opticalActivityHint: summary.opticalActivity,
+    geometricHint: summary.geometricConfig !== 'None' ? summary.geometricConfig : undefined,
+    source: 'PUBCHEM',
+    description: `Loaded live from PubChem (CID ${cid}${isFallback2D ? ', 2D depth-projected fallback' : ', 3D conformer'}).`,
+  };
+}
+
+const PROPERTY_FIELDS =
+  'IUPACName,MolecularFormula,MolecularWeight,Title,CanonicalSMILES,IsomericSMILES,XLogP,TPSA,HBondDonorCount,HBondAcceptorCount';
+
 export async function fetchPubChemCompound(query: string): Promise<Molecule3D> {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -95,9 +195,8 @@ export async function fetchPubChemCompound(query: string): Promise<Molecule3D> {
   }
   const encoded = encodeURIComponent(trimmed);
 
-  // Step 1: Resolve Name -> CID & Properties
   const propRes = await fetch(
-    `${PUBCHEM_BASE}/compound/name/${encoded}/property/IUPACName,MolecularFormula,MolecularWeight,Title/JSON`,
+    `${PUBCHEM_BASE}/compound/name/${encoded}/property/${PROPERTY_FIELDS}/JSON`,
   );
   if (!propRes.ok) {
     if (propRes.status === 404) {
@@ -111,57 +210,20 @@ export async function fetchPubChemCompound(query: string): Promise<Molecule3D> {
     throw new Error(`Could not resolve PubChem CID for "${trimmed}".`);
   }
 
-  const cid: number = props.CID;
-  const iupacName: string = props.IUPACName || props.Title || trimmed;
-  const fallbackTitle: string = props.Title || trimmed;
+  return buildMoleculeFromPubChemProps(props, trimmed);
+}
 
-  // Step 2: Fetch human-readable Common Name from synonyms (non-fatal)
-  let commonName = fallbackTitle;
-  try {
-    const synRes = await fetch(`${PUBCHEM_BASE}/compound/cid/${cid}/synonyms/JSON`);
-    if (synRes.ok) {
-      const synJson = await synRes.json();
-      const syns: string[] =
-        synJson?.InformationList?.Information?.[0]?.Synonym ?? [];
-      commonName = pickBestCommonName(syns, fallbackTitle);
-    }
-  } catch {
-    // keep fallbackTitle
-  }
-
-  // Step 3: Fetch real 3D conformer geometry, gracefully falling back to 2D
-  let parsed: { atoms: Atom3D[]; bonds: Bond3D[] };
-  let isFallback2D = false;
-
-  const res3d = await fetch(
-    `${PUBCHEM_BASE}/compound/cid/${cid}/JSON?record_type=3d`,
+export async function fetchPubChemByCid(cid: number): Promise<Molecule3D> {
+  const propRes = await fetch(
+    `${PUBCHEM_BASE}/compound/cid/${cid}/property/${PROPERTY_FIELDS}/JSON`,
   );
-  if (res3d.ok) {
-    const json3d = await res3d.json();
-    parsed = parsePubChemRecord(json3d, false);
-  } else {
-    isFallback2D = true;
-    const res2d = await fetch(`${PUBCHEM_BASE}/compound/cid/${cid}/JSON`);
-    if (!res2d.ok) {
-      throw new Error(`Could not retrieve 3D or 2D coordinates for CID ${cid}.`);
-    }
-    const json2d = await res2d.json();
-    parsed = parsePubChemRecord(json2d, true);
+  if (!propRes.ok) {
+    throw new Error(`PubChem CID ${cid} lookup failed (${propRes.status}).`);
   }
-
-  const { summary } = analyzeLocalStereochemistry(parsed.atoms, parsed.bonds);
-
-  return {
-    id: `pubchem_${cid}`,
-    iupacName,
-    commonName,
-    formula: props.MolecularFormula || summary.formula,
-    molecularWeight: Number(props.MolecularWeight) || summary.molecularWeight,
-    atoms: parsed.atoms,
-    bonds: parsed.bonds,
-    opticalActivityHint: summary.opticalActivity,
-    geometricHint: summary.geometricConfig !== 'None' ? summary.geometricConfig : undefined,
-    source: 'PUBCHEM',
-    description: `Loaded live from PubChem (CID ${cid}${isFallback2D ? ', 2D depth-projected fallback' : ', 3D conformer'}).`,
-  };
+  const propData = await propRes.json();
+  const props = propData?.PropertyTable?.Properties?.[0];
+  if (!props?.CID) {
+    throw new Error(`Could not resolve PubChem CID ${cid}.`);
+  }
+  return buildMoleculeFromPubChemProps(props, `CID ${cid}`);
 }

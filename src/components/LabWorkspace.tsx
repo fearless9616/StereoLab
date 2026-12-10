@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Atom,
   ChevronDown,
   ChevronUp,
+  Download,
   FlipHorizontal2,
   GitBranch,
   Layers,
@@ -14,6 +16,7 @@ import {
   Plus,
   Redo2,
   RefreshCw,
+  Repeat,
   RotateCcw,
   Ruler,
   Save,
@@ -32,13 +35,24 @@ import {
   analyzeLocalStereochemistry,
   attachBuilderPiece,
   BUILDER_PIECES,
+  centerAtoms,
   cycleBondOrderInMolecule,
   deleteAtomFromMolecule,
+  flipAlkeneCisTrans,
   invertChiralityAtAtom,
   measureAngle,
   measureDistance,
 } from '../chemistry/engine';
-import { METHANE_CORE, STARTER_PRESETS } from '../chemistry/presets';
+import {
+  CIS_2_BUTENE,
+  DIMETHYLALLENE,
+  ETHYNE,
+  ISOMER_FAMILIES,
+  LACTIC_ACID_R,
+  METHANE_CORE,
+  STARTER_PRESETS,
+  TRANS_2_BUTENE,
+} from '../chemistry/presets';
 import { MolecularViewport3D } from './MolecularViewport3D';
 
 interface LabWorkspaceProps {
@@ -51,11 +65,19 @@ interface LabWorkspaceProps {
   onSaveMolecule: (mol: Molecule3D) => Promise<void>;
 }
 
+interface LabGeneratedIsomer {
+  iupacName: string;
+  commonName: string;
+  category: string;
+  keyDifference: string;
+  molecule: Molecule3D;
+}
+
 const VIEW_PLANES: Array<{ id: ViewPlanePreset; label: string; hint: string }> = [
   { id: 'FREE', label: '3D Free', hint: 'Isometric perspective' },
-  { id: 'XY', label: 'XY Plane', hint: 'Front E/Z plane view' },
-  { id: 'XZ', label: 'XZ Plane', hint: 'Top-down π-orbital view' },
-  { id: 'YZ', label: 'YZ Plane', hint: 'Side Newman profile' },
+  { id: 'XY', label: 'XY', hint: 'Front E/Z plane view' },
+  { id: 'XZ', label: 'XZ', hint: 'Top-down π-orbital view' },
+  { id: 'YZ', label: 'YZ', hint: 'Side Newman profile' },
 ];
 
 export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
@@ -71,8 +93,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const [viewPlane, setViewPlane] = useState<ViewPlanePreset>('FREE');
   const [resetTrigger, setResetTrigger] = useState(0);
 
-  // 4 Toggleable Visual Layers
+  // 5 Toggleable Visual Layers
   const [showOrbitals, setShowOrbitals] = useState(true);
+  const [showHybridPlanes, setShowHybridPlanes] = useState(true);
   const [showChiral, setShowChiral] = useState(true);
   const [showSymmetry, setShowSymmetry] = useState(false);
   const [showHydrogens, setShowHydrogens] = useState(true);
@@ -83,22 +106,28 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const [mirrorMode, setMirrorMode] = useState(false);
   const [superimposeFactor, setSuperimposeFactor] = useState(0);
 
-  // Collapsible Builder Dock & Inspector Drawer (default collapsed on mobile so 3D viewport stays spacious)
+  // Collapsible Builder Dock & Inspector Drawer
   const [builderOpen, setBuilderOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
-  const [builderTab, setBuilderTab] = useState<'functional' | 'block' | 'atom'>('functional');
+  const [builderTab, setBuilderTab] = useState<'functional' | 'chain' | 'ring' | 'atom'>('functional');
   const [bondOrder, setBondOrder] = useState<1 | 2 | 3>(1);
   const [bondStereo, setBondStereo] = useState<BondStereo>('NONE');
   const [inspectorOpen, setInspectorOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
+  const [inspectorTab, setInspectorTab] = useState<'stereo' | 'isomers'>('stereo');
 
-  // Deep Gemini AI Stereochemistry Analyzer & Tutor state
+  // Deep Gemini AI Stereochemistry Analyzer, Isomers & Tutor state
   const [aiAnalysis, setAiAnalysis] = useState<StereoAnalysisResult | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<string | null>(null);
+
+  const [labIsomers, setLabIsomers] = useState<LabGeneratedIsomer[]>([]);
+  const [labIsomersLoading, setLabIsomersLoading] = useState(false);
+  const [labIsomersError, setLabIsomersError] = useState<string | null>(null);
 
   const [tutorQuestion, setTutorQuestion] = useState('');
   const [tutorAnswer, setTutorAnswer] = useState<string | null>(null);
@@ -125,6 +154,27 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     [displayMolecule.atoms, selectedAtomId],
   );
 
+  const hasCarbonDoubleBond = useMemo(() => {
+    const atomMap = new Map(displayMolecule.atoms.map((a) => [a.id, a]));
+    return displayMolecule.bonds.some(
+      (b) =>
+        b.order === 2 &&
+        atomMap.get(b.fromId)?.element === 'C' &&
+        atomMap.get(b.toId)?.element === 'C',
+    );
+  }, [displayMolecule]);
+
+  // Curated matching isomer family by formula
+  const matchingFamily = useMemo(
+    () =>
+      ISOMER_FAMILIES.find(
+        (fam) =>
+          fam.formula === localStereo.formula ||
+          fam.isomers.some((iso) => iso.molecule.formula === localStereo.formula),
+      ) ?? null,
+    [localStereo.formula],
+  );
+
   // Ruler measurement calculation
   const rulerReadout = useMemo(() => {
     if (!rulerMode || rulerAtomIds.length < 2) return null;
@@ -148,6 +198,11 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     return null;
   }, [rulerMode, rulerAtomIds, displayMolecule.atoms]);
 
+  const flashToast = (msg: string) => {
+    setActionToast(msg);
+    window.setTimeout(() => setActionToast(null), 2400);
+  };
+
   const handleSelectAtom = (atomId: number | null) => {
     setSelectedAtomId(atomId);
     if (rulerMode && atomId !== null) {
@@ -169,6 +224,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       bondStereo,
     );
     setAiAnalysis(null);
+    setLabIsomers([]);
     onChangeMolecule(next, true);
   };
 
@@ -177,6 +233,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     if (!found) return;
     setAiAnalysis(null);
     setAiError(null);
+    setLabIsomers([]);
     setRulerAtomIds([]);
     setSelectedAtomId(0);
     setShowSymmetry(Boolean(found.symmetryPlanes && found.symmetryPlanes.length > 0));
@@ -186,21 +243,63 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const handleClearCore = () => {
     setAiAnalysis(null);
     setAiError(null);
+    setLabIsomers([]);
     setRulerAtomIds([]);
     setSelectedAtomId(0);
     setShowSymmetry(false);
-    onChangeMolecule(
-      { ...METHANE_CORE, id: `custom_${Date.now()}` },
-      true,
-    );
+    onChangeMolecule({ ...METHANE_CORE, id: `custom_${Date.now()}` }, true);
   };
 
   const handleInvertChirality = () => {
-    const targetId =
-      selectedAtomId ?? localStereo.chiralCenters[0]?.atomId ?? 0;
+    const targetId = selectedAtomId ?? localStereo.chiralCenters[0]?.atomId ?? 0;
     const next = invertChiralityAtAtom(displayMolecule, targetId);
     setAiAnalysis(null);
     onChangeMolecule(next, true);
+    flashToast('Swapped substituent positions (R ↔ S inversion)');
+  };
+
+  const handleFlipCisTrans = () => {
+    if (!hasCarbonDoubleBond) {
+      // Load cis-2-butene so the student can immediately experience live Cis <-> Trans flipping
+      setShowHybridPlanes(true);
+      setShowOrbitals(true);
+      setViewPlane('XY');
+      onChangeMolecule({ ...CIS_2_BUTENE }, true);
+      flashToast('Loaded cis-2-butene (Z) — tap Flip Cis/Trans again to invert!');
+      return;
+    }
+    const flipped = flipAlkeneCisTrans(displayMolecule);
+    setAiAnalysis(null);
+    setShowHybridPlanes(true);
+    onChangeMolecule(flipped, true);
+    flashToast('Flipped substituents across the C=C π-bond plane (Cis ↔ Trans)');
+  };
+
+  const handleLoadHybridDemo = (kind: 'sp3' | 'sp2-cis' | 'sp2-trans' | 'sp' | 'allene') => {
+    setAiAnalysis(null);
+    setShowHybridPlanes(true);
+    setShowOrbitals(true);
+    if (kind === 'sp3') {
+      setViewPlane('FREE');
+      onChangeMolecule({ ...LACTIC_ACID_R }, true);
+      flashToast('sp³ Tetrahedral (109.5°): two orthogonal planes shown in cyan & amber');
+    } else if (kind === 'sp2-cis') {
+      setViewPlane('XY');
+      onChangeMolecule({ ...CIS_2_BUTENE }, true);
+      flashToast('sp² Trigonal Planar (120°): π-lock fixes both -CH₃ on same side (Z/cis)');
+    } else if (kind === 'sp2-trans') {
+      setViewPlane('XY');
+      onChangeMolecule({ ...TRANS_2_BUTENE }, true);
+      flashToast('sp² Trigonal Planar (120°): -CH₃ groups across E/Z emerald axis (E/trans)');
+    } else if (kind === 'sp') {
+      setViewPlane('XY');
+      onChangeMolecule({ ...ETHYNE }, true);
+      flashToast('sp Linear (180°): two perpendicular π-clouds around linear C≡C axis');
+    } else {
+      setViewPlane('FREE');
+      onChangeMolecule({ ...DIMETHYLALLENE }, true);
+      flashToast('Axial Chirality: central sp carbon locks end sp² planes 90° apart!');
+    }
   };
 
   const handleCycleBond = () => {
@@ -231,8 +330,55 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       stereoSummary: aiAnalysis?.jeeInsight || displayMolecule.description,
     };
     await onSaveMolecule(molToSave);
-    setSaveFeedback('Saved locally');
+    setSaveFeedback('Saved');
     window.setTimeout(() => setSaveFeedback(null), 2200);
+  };
+
+  const handleExportStudySheet = () => {
+    const lines = [
+      `# ${aiAnalysis?.iupacName || displayMolecule.iupacName}`,
+      `**Common Name:** ${aiAnalysis?.commonName || displayMolecule.commonName}`,
+      `**Molecular Formula:** ${localStereo.formula}  `,
+      `**Molar Mass:** ${localStereo.molecularWeight.toFixed(2)} g/mol  `,
+      `**Degree of Unsaturation (DBE):** ${localStereo.dbe}  `,
+      `**Hybridization Breakdown:** sp³ = ${localStereo.hybridizationCounts.SP3}, sp² = ${localStereo.hybridizationCounts.SP2}, sp = ${localStereo.hybridizationCounts.SP}`,
+      `**Optical Activity:** ${aiAnalysis?.opticalActivity || localStereo.opticalActivity}`,
+      `**Geometric Configuration (E/Z):** ${aiAnalysis?.geometricInfo?.configuration || localStereo.geometricConfig}`,
+      `**Estimated Total Stereoisomers:** ${aiAnalysis?.totalStereoisomers ?? localStereo.totalStereoisomersEstimate}`,
+      '',
+      '## Chiral Centers & CIP Priority',
+      ...(localStereo.chiralCenters.length > 0
+        ? localStereo.chiralCenters.map(
+            (cc) =>
+              `- **C#${cc.atomId} (${cc.configuration})**: ${cc.priorities
+                .map((p) => `${p.rank}: ${p.label}`)
+                .join(' > ')}`,
+          )
+        : ['- No sp³ tetrahedral chiral centers detected.']),
+      '',
+      '## Hybridization & Molecular Planes',
+      '- **sp³ (109.5°, Tetrahedral):** 4 σ-bonds lie in two mutually perpendicular planes; 4 distinct groups create a chiral center.',
+      '- **sp² (120°, Trigonal Planar):** 3 σ-bonds lie in one flat plane; unhybridized p-orbital forms a π-bond locking rotation and creating Cis/Trans (E/Z) stereoisomers.',
+      '- **sp (180°, Linear):** 2 σ-bonds along a straight axis with two orthogonal π-clouds (in allenes, this locks terminal groups into perpendicular 90° planes).',
+      '',
+      ...(aiAnalysis?.jeeInsight
+        ? ['## JEE Advanced Deep Insight', aiAnalysis.jeeInsight, '']
+        : displayMolecule.description
+          ? ['## Study Notes', displayMolecule.description, '']
+          : []),
+    ];
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const slug = (displayMolecule.commonName || 'molecule')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    a.download = `stereolab-${slug}-study-sheet.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flashToast('Exported Markdown JEE study sheet');
   };
 
   const handleDeepAiAnalysis = async () => {
@@ -250,9 +396,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Analysis failed (${res.status})`);
-      }
+      if (!res.ok) throw new Error(data.error || `Analysis failed (${res.status})`);
       setAiAnalysis(data as StereoAnalysisResult);
     } catch (err) {
       setAiError(
@@ -260,6 +404,68 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       );
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  const handleGenerateLabIsomers = async () => {
+    setLabIsomersLoading(true);
+    setLabIsomersError(null);
+    try {
+      const res = await fetch('/api/gemini/generate-isomers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          formula: localStereo.formula,
+          iupacName: aiAnalysis?.iupacName || displayMolecule.iupacName,
+          commonName: aiAnalysis?.commonName || displayMolecule.commonName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `Isomer generation failed (${res.status})`);
+      const list = Array.isArray(data.isomers) ? data.isomers : [];
+      const built: LabGeneratedIsomer[] = list.map((item: any, idx: number) => {
+        const rawAtoms = (item.atoms || []).map((a: any, i: number) => ({
+          id: typeof a.id === 'number' ? a.id : i,
+          element: String(a.element || 'C'),
+          x: Number(a.x) || 0,
+          y: Number(a.y) || 0,
+          z: Number(a.z) || 0,
+          hybridization: a.element === 'H' ? ('NONE' as const) : ('SP3' as const),
+        }));
+        const bonds = (item.bonds || []).map((b: any) => ({
+          fromId: Number(b.fromId),
+          toId: Number(b.toId),
+          order: (b.order === 3 ? 3 : b.order === 2 ? 2 : 1) as 1 | 2 | 3,
+          stereo: 'NONE' as const,
+        }));
+        const centered = centerAtoms(rawAtoms);
+        const { annotatedAtoms, summary } = analyzeLocalStereochemistry(centered, bonds);
+        return {
+          iupacName: String(item.iupacName || `Isomer ${idx + 1}`),
+          commonName: String(item.commonName || item.iupacName || 'Generated Isomer'),
+          category: String(item.category || 'Stereoisomer'),
+          keyDifference: String(item.keyDifference || ''),
+          molecule: {
+            id: `lab_iso_${Date.now()}_${idx}`,
+            iupacName: String(item.iupacName || `Isomer ${idx + 1}`),
+            commonName: String(item.commonName || item.iupacName || 'Generated Isomer'),
+            formula: summary.formula,
+            molecularWeight: summary.molecularWeight,
+            atoms: annotatedAtoms,
+            bonds,
+            opticalActivityHint: item.opticalActivityHint || summary.opticalActivity,
+            source: 'ISOMER',
+            description: String(item.keyDifference || ''),
+          },
+        };
+      });
+      setLabIsomers(built);
+    } catch (err) {
+      setLabIsomersError(
+        err instanceof Error ? err.message : 'Unable to generate structural & stereoisomers.',
+      );
+    } finally {
+      setLabIsomersLoading(false);
     }
   };
 
@@ -279,6 +485,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             commonName: displayMolecule.commonName,
             formula: localStereo.formula,
             dbe: localStereo.dbe,
+            hybridizationCounts: localStereo.hybridizationCounts,
             opticalActivity: localStereo.opticalActivity,
             geometricConfig: localStereo.geometricConfig,
             chiralCenters: localStereo.chiralCenters,
@@ -302,46 +509,58 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     [builderTab],
   );
 
+  const pieceCounts = useMemo(
+    () => ({
+      functional: BUILDER_PIECES.filter((p) => p.category === 'functional').length,
+      chain: BUILDER_PIECES.filter((p) => p.category === 'chain').length,
+      ring: BUILDER_PIECES.filter((p) => p.category === 'ring').length,
+      atom: BUILDER_PIECES.filter((p) => p.category === 'atom').length,
+    }),
+    [],
+  );
+
   const opticalColorClass =
     localStereo.opticalActivity === 'Optically Active'
-      ? 'text-[#34D399]'
+      ? 'text-emerald-500 dark:text-[#34D399]'
       : localStereo.opticalActivity.includes('Meso')
-        ? 'text-[#FB7185]'
-        : 'text-[#94A3B8]';
+        ? 'text-rose-500 dark:text-[#FB7185]'
+        : 'text-[var(--text-secondary)]';
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#070B14]">
+    <div className="flex flex-col h-full min-h-0 bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Molecule Identity & Quick Actions Bar */}
-      <div className="shrink-0 bg-[#0D1322] border-b border-[#283757] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="shrink-0 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 py-2 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <h1
               data-testid="active-iupac-name"
-              className="font-display text-base sm:text-lg font-semibold text-[#F1F5F9] truncate max-w-[360px] sm:max-w-[460px]"
+              className="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] truncate max-w-[360px] sm:max-w-[460px]"
             >
               {aiAnalysis?.iupacName || displayMolecule.iupacName}
             </h1>
-            <span className="text-xs sm:text-sm text-[#94A3B8] truncate">
+            <span className="text-xs sm:text-sm text-[var(--text-secondary)] truncate">
               {aiAnalysis?.commonName || displayMolecule.commonName}
             </span>
           </div>
 
-          {/* Unboxed clean mono telemetry line */}
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5 text-xs font-mono-tabular text-[#94A3B8]">
-            <span data-testid="active-formula" className="text-[#38BDF8] font-semibold">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5 text-xs font-mono-tabular text-[var(--text-secondary)]">
+            <span
+              data-testid="active-formula"
+              className="text-[#6D4AFF] dark:text-[#A78BFA] font-semibold"
+            >
               {localStereo.formula}
             </span>
-            <span aria-hidden="true" className="text-[#283757]">·</span>
+            <span aria-hidden="true" className="opacity-35">·</span>
             <span>{localStereo.molecularWeight.toFixed(2)} g/mol</span>
-            <span aria-hidden="true" className="text-[#283757]">·</span>
+            <span aria-hidden="true" className="opacity-35">·</span>
             <span>DBE {localStereo.dbe}</span>
-            <span aria-hidden="true" className="text-[#283757]">·</span>
+            <span aria-hidden="true" className="opacity-35">·</span>
             <span>
               sp³ {localStereo.hybridizationCounts.SP3} / sp² {localStereo.hybridizationCounts.SP2} / sp{' '}
               {localStereo.hybridizationCounts.SP}
             </span>
-            <span aria-hidden="true" className="text-[#283757]">·</span>
-            <span className={`font-sans font-medium ${opticalColorClass}`}>
+            <span aria-hidden="true" className="opacity-35">·</span>
+            <span className={`font-sans font-semibold ${opticalColorClass}`}>
               {aiAnalysis?.opticalActivity || localStereo.opticalActivity}
             </span>
           </div>
@@ -355,11 +574,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
           <select
             id="preset-select"
             aria-label="Select JEE starter molecule"
-            value={
-              STARTER_PRESETS.some((p) => p.id === molecule.id) ? molecule.id : ''
-            }
+            value={STARTER_PRESETS.some((p) => p.id === molecule.id) ? molecule.id : ''}
             onChange={(e) => handlePresetChange(e.target.value)}
-            className="h-9 px-2.5 rounded-lg bg-[#131B2E] border border-[#283757] text-xs text-[#F1F5F9] focus:outline-none focus:border-[#38BDF8] flex-1 sm:flex-none min-w-[130px] max-w-[190px]"
+            className="h-9 px-3 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:border-[#7C5CFF] flex-1 sm:flex-none min-w-[130px] max-w-[195px]"
           >
             <option value="" disabled>
               JEE Starter Presets...
@@ -371,14 +588,14 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             ))}
           </select>
 
-          <div className="flex items-center rounded-lg border border-[#283757] bg-[#131B2E] overflow-hidden">
+          <div className="flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] overflow-hidden">
             <button
               type="button"
               onClick={onUndo}
               disabled={!canUndo}
               aria-label="Undo edit"
               title="Undo"
-              className="h-9 w-9 flex items-center justify-center text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#19243B] disabled:opacity-35 transition-colors"
+              className="h-9 w-9 flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-35 transition-colors"
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -388,7 +605,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               disabled={!canRedo}
               aria-label="Redo edit"
               title="Redo"
-              className="h-9 w-9 flex items-center justify-center text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#19243B] border-l border-[#283757] disabled:opacity-35 transition-colors"
+              className="h-9 w-9 flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-l border-[var(--border-hairline)] disabled:opacity-35 transition-colors"
             >
               <Redo2 className="w-4 h-4" />
             </button>
@@ -402,7 +619,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             }}
             aria-label="Reset 3D camera"
             title="Reset Camera"
-            className="h-9 px-2.5 rounded-lg bg-[#131B2E] border border-[#283757] text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:border-[#38BDF8]/60 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="h-9 px-3 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#7C5CFF]/60 flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Reset</span>
@@ -413,7 +630,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             onClick={handleClearCore}
             aria-label="Clear to new methane carbon core"
             title="New Carbon Core"
-            className="h-9 px-2.5 rounded-lg bg-[#131B2E] border border-[#283757] text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:border-[#38BDF8]/60 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="h-9 px-3 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#7C5CFF]/60 flex items-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">New Core</span>
@@ -421,8 +638,19 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
 
           <button
             type="button"
+            onClick={handleExportStudySheet}
+            title="Export JEE Study Sheet (.md)"
+            aria-label="Export JEE study sheet"
+            className="h-9 px-3 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#7C5CFF]/60 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">Notes</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleSave}
-            className="h-9 px-3 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="h-9 px-3.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shadow-sm"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saveFeedback ?? 'Save'}</span>
@@ -432,7 +660,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             type="button"
             onClick={() => setInspectorOpen((v) => !v)}
             aria-label={inspectorOpen ? 'Hide stereochemistry inspector' : 'Show stereochemistry inspector'}
-            className="h-9 w-9 rounded-lg bg-[#131B2E] border border-[#283757] flex items-center justify-center text-[#94A3B8] hover:text-[#F1F5F9] hover:border-[#38BDF8]/60 transition-colors"
+            className="h-9 w-9 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#7C5CFF]/60 transition-colors"
           >
             {inspectorOpen ? (
               <PanelRightClose className="w-4 h-4" />
@@ -446,14 +674,14 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       {/* Main Split Workspace: 3D Stage + Right Stereochemistry Inspector */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
         {/* Left/Center 3D Viewport + Collapsible Bottom Puzzle Dock */}
-        <div className="flex-1 flex flex-col min-w-0 min-h-[380px] relative">
-          {/* Compact Top Viewport HUD Strip (Viewing Planes + 4 Visual Layers + Ruler/Mirror) */}
-          <div className="shrink-0 bg-[#0D1322] border-b border-[#283757]/70 px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 z-20">
+        <div className="flex-1 flex flex-col min-w-0 min-h-[390px] relative">
+          {/* Compact Top Viewport HUD Strip */}
+          <div className="shrink-0 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 z-20">
             {/* Viewing Plane Presets */}
             <div
               role="group"
               aria-label="Viewing plane presets"
-              className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#131B2E] border border-[#283757]"
+              className="flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]"
             >
               {VIEW_PLANES.map((vp) => {
                 const active = viewPlane === vp.id;
@@ -463,10 +691,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                     type="button"
                     title={vp.hint}
                     onClick={() => setViewPlane(vp.id)}
-                    className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-[#38BDF8] text-[#070B14] font-semibold'
-                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                        ? 'bg-[#7C5CFF] text-white font-semibold shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {vp.label}
@@ -475,28 +703,41 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               })}
             </div>
 
-            {/* 4 Visual Layer Toggles + Ruler + Mirror Compare */}
+            {/* 5 Visual Layer Toggles + Ruler + Mirror Compare */}
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 aria-pressed={showOrbitals}
                 onClick={() => setShowOrbitals((v) => !v)}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   showOrbitals
-                    ? 'bg-[#19243B] border-[#38BDF8] text-[#38BDF8]'
-                    : 'bg-[#131B2E] border-[#283757] text-[#94A3B8] hover:text-[#F1F5F9]'
+                    ? 'bg-sky-500/15 border-sky-500/60 text-sky-600 dark:text-[#38BDF8]'
+                    : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Orbitals
               </button>
               <button
                 type="button"
+                aria-pressed={showHybridPlanes}
+                onClick={() => setShowHybridPlanes((v) => !v)}
+                title="Visualize sp³ orthogonal planes, sp² trigonal planes, E/Z axis, and sp linear axes"
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                  showHybridPlanes
+                    ? 'bg-[#7C5CFF]/15 border-[#7C5CFF]/70 text-[#6D4AFF] dark:text-[#A78BFA]'
+                    : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Planes (sp³/sp²)
+              </button>
+              <button
+                type="button"
                 aria-pressed={showChiral}
                 onClick={() => setShowChiral((v) => !v)}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   showChiral
-                    ? 'bg-[#19243B] border-[#FBBF24] text-[#FBBF24]'
-                    : 'bg-[#131B2E] border-[#283757] text-[#94A3B8] hover:text-[#F1F5F9]'
+                    ? 'bg-amber-500/15 border-amber-500/60 text-amber-600 dark:text-[#FBBF24]'
+                    : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Chiral / CIP
@@ -505,10 +746,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 type="button"
                 aria-pressed={showSymmetry}
                 onClick={() => setShowSymmetry((v) => !v)}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   showSymmetry
-                    ? 'bg-[#19243B] border-[#2DD4BF] text-[#2DD4BF]'
-                    : 'bg-[#131B2E] border-[#283757] text-[#94A3B8] hover:text-[#F1F5F9]'
+                    ? 'bg-teal-500/15 border-teal-500/60 text-teal-600 dark:text-[#2DD4BF]'
+                    : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Symmetry (σ)
@@ -517,16 +758,19 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 type="button"
                 aria-pressed={showHydrogens}
                 onClick={() => setShowHydrogens((v) => !v)}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   showHydrogens
-                    ? 'bg-[#19243B] border-[#94A3B8] text-[#F1F5F9]'
-                    : 'bg-[#131B2E] border-[#283757] text-[#64748B] hover:text-[#F1F5F9]'
+                    ? 'bg-[var(--bg-surface-muted)] border-[var(--text-secondary)]/50 text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 H Atoms
               </button>
 
-              <span aria-hidden="true" className="w-px h-4 bg-[#283757] mx-0.5 hidden sm:inline-block" />
+              <span
+                aria-hidden="true"
+                className="w-px h-4 bg-[var(--border-hairline)] mx-0.5 hidden sm:inline-block"
+              />
 
               <button
                 type="button"
@@ -537,10 +781,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   setMirrorMode(false);
                 }}
                 title="Measure bond distances (2 atoms) and angles (3 atoms)"
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border flex items-center gap-1 transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border flex items-center gap-1 transition-colors whitespace-nowrap ${
                   rulerMode
-                    ? 'bg-[#19243B] border-[#2DD4BF] text-[#2DD4BF]'
-                    : 'bg-[#131B2E] border-[#283757] text-[#94A3B8] hover:text-[#F1F5F9]'
+                    ? 'bg-teal-500/15 border-teal-500/60 text-teal-600 dark:text-[#2DD4BF]'
+                    : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Ruler className="w-3 h-3" />
@@ -556,20 +800,20 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   setSuperimposeFactor(0);
                 }}
                 title="Mirror-Image Superimposition Comparator"
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border flex items-center gap-1 transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border flex items-center gap-1 transition-colors whitespace-nowrap ${
                   mirrorMode
-                    ? 'bg-[#19243B] border-[#A78BFA] text-[#A78BFA]'
-                    : 'bg-[#131B2E] border-[#283757] text-[#94A3B8] hover:text-[#F1F5F9]'
+                    ? 'bg-[#7C5CFF]/15 border-[#7C5CFF] text-[#6D4AFF] dark:text-[#A78BFA]'
+                    : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <FlipHorizontal2 className="w-3 h-3" />
-                <span>Mirror Test</span>
+                <span>Mirror</span>
               </button>
             </div>
           </div>
 
-          {/* 3D Canvas Container */}
-          <div className="flex-1 relative min-h-[300px]">
+          {/* 3D Canvas Container (always high-contrast spectroscopy dark backdrop for luminous orbitals) */}
+          <div className="flex-1 relative min-h-[300px] bg-[#070B14]">
             <MolecularViewport3D
               molecule={displayMolecule}
               selectedAtomId={selectedAtomId}
@@ -578,6 +822,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               viewPlane={viewPlane}
               resetTrigger={resetTrigger}
               showOrbitals={showOrbitals}
+              showHybridPlanes={showHybridPlanes}
               showChiral={showChiral}
               showSymmetry={showSymmetry}
               showHydrogens={showHydrogens}
@@ -586,15 +831,22 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               testId="lab-3d-viewport"
             />
 
-            {/* Floating Bottom-Left Selected Atom or Ruler/Mirror HUD (solid surface, zero backdrop-blur) */}
+            {/* Floating Action Toast */}
+            {actionToast && (
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#121424]/95 border border-[#7C5CFF]/60 text-xs font-medium text-[#F8FAFC] shadow-lg whitespace-nowrap max-w-[92%] truncate">
+                {actionToast}
+              </div>
+            )}
+
+            {/* Floating Bottom-Left Selected Atom or Ruler/Mirror HUD (solid surface, zero backdrop-blur over WebGL) */}
             <div className="absolute left-3 bottom-3 z-20 flex flex-wrap items-center gap-2 pointer-events-auto">
               {selectedAtom && !mirrorMode && (
-                <div className="px-3 py-1.5 rounded-lg bg-[#0D1322]/95 border border-[#283757] text-xs font-mono-tabular text-[#F1F5F9] flex items-center gap-2">
+                <div className="px-3.5 py-1.5 rounded-full bg-[#121424]/95 border border-white/15 text-xs font-mono-tabular text-[#F8FAFC] flex items-center gap-2 shadow-lg">
                   <span className="text-[#38BDF8] font-semibold">
                     {selectedAtom.element}#{selectedAtom.id}
                   </span>
                   <span className="text-[#64748B]">·</span>
-                  <span className="text-[#94A3B8]">
+                  <span className="text-[#A6B1CC]">
                     {selectedAtom.hybridization === 'NONE'
                       ? '1s'
                       : selectedAtom.hybridization.toLowerCase()}
@@ -617,22 +869,23 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               )}
 
               {rulerMode && (
-                <div className="px-3 py-1.5 rounded-lg bg-[#0D1322]/95 border border-[#2DD4BF] text-xs font-mono-tabular text-[#2DD4BF] flex items-center gap-2">
+                <div className="px-3.5 py-1.5 rounded-full bg-[#121424]/95 border border-[#2DD4BF] text-xs font-mono-tabular text-[#2DD4BF] flex items-center gap-2 shadow-lg">
                   <Ruler className="w-3.5 h-3.5" />
                   {rulerReadout ? (
                     <span>
-                      {rulerReadout.label}: <strong className="text-[#F1F5F9]">{rulerReadout.value}</strong>
+                      {rulerReadout.label}:{' '}
+                      <strong className="text-[#F8FAFC]">{rulerReadout.value}</strong>
                     </span>
                   ) : (
                     <span>
-                      Click 2 atoms for bond length (Å) or 3 atoms for bond angle (°) — {rulerAtomIds.length}/3
+                      Tap 2 atoms (distance Å) or 3 atoms (angle °) — {rulerAtomIds.length}/3
                     </span>
                   )}
                 </div>
               )}
 
               {mirrorMode && (
-                <div className="px-3.5 py-2 rounded-lg bg-[#0D1322]/95 border border-[#A78BFA] text-xs text-[#F1F5F9] flex items-center gap-3">
+                <div className="px-4 py-2 rounded-full bg-[#121424]/95 border border-[#7C5CFF] text-xs text-[#F8FAFC] flex items-center gap-3 shadow-lg">
                   <span className="font-medium text-[#A78BFA] whitespace-nowrap">
                     Mirror Superimpose
                   </span>
@@ -643,9 +896,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                     max={100}
                     value={Math.round(superimposeFactor * 100)}
                     onChange={(e) => setSuperimposeFactor(Number(e.target.value) / 100)}
-                    className="w-32 accent-[#A78BFA]"
+                    className="w-32 accent-[#7C5CFF]"
                   />
-                  <span className="font-mono-tabular text-[#94A3B8] w-9 text-right">
+                  <span className="font-mono-tabular text-[#A6B1CC] w-9 text-right">
                     {Math.round(superimposeFactor * 100)}%
                   </span>
                 </div>
@@ -653,36 +906,46 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* Collapsible Organic Puzzle Builder Dock */}
-          <div className="shrink-0 bg-[#0D1322] border-t border-[#283757]">
-            <div className="px-3 py-1.5 flex items-center justify-between gap-2 border-b border-[#283757]/60">
+          {/* Collapsible 33-Piece Organic Puzzle Builder Dock */}
+          <div className="shrink-0 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)]">
+            <div className="px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)]">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setBuilderOpen((v) => !v)}
                   aria-expanded={builderOpen}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F9] hover:text-[#38BDF8] transition-colors"
+                  className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] hover:text-[#7C5CFF] transition-colors"
                 >
                   {builderOpen ? (
-                    <ChevronDown className="w-4 h-4 text-[#38BDF8]" />
+                    <ChevronDown className="w-4 h-4 text-[#7C5CFF]" />
                   ) : (
-                    <ChevronUp className="w-4 h-4 text-[#38BDF8]" />
+                    <ChevronUp className="w-4 h-4 text-[#7C5CFF]" />
                   )}
-                  <span>Organic Puzzle Builder</span>
+                  <span>Organic Puzzle Builder (33 Pieces)</span>
                 </button>
-                <span className="hidden md:inline text-[11px] text-[#64748B]">
-                  Drag onto 3D canvas or tap to snap onto {selectedAtom ? `${selectedAtom.element}#${selectedAtom.id}` : 'carbon core'}
+                <span className="hidden xl:inline text-[11px] text-[var(--text-muted)]">
+                  Drag onto 3D stage or tap to snap onto{' '}
+                  {selectedAtom ? `${selectedAtom.element}#${selectedAtom.id}` : 'core'}
                 </span>
               </div>
 
-              {/* Quick Atom & Bond Editing Controls */}
-              <div className="flex items-center gap-1.5">
+              {/* Quick Atom, Bond & Stereo Editing Controls */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleFlipCisTrans}
+                  title="Flip alkene substituents across the C=C π-bond plane (Cis ↔ Trans / E ↔ Z)"
+                  className="px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/45 text-[11px] font-semibold text-emerald-600 dark:text-[#34D399] hover:bg-emerald-500/20 flex items-center gap-1 whitespace-nowrap transition-colors"
+                >
+                  <Repeat className="w-3 h-3" />
+                  <span>Flip Cis/Trans</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleCycleBond}
                   disabled={selectedAtomId === null}
                   title="Cycle bond order (1 → 2 → 3)"
-                  className="px-2 py-1 rounded bg-[#131B2E] border border-[#283757] text-[11px] font-medium text-[#94A3B8] hover:text-[#F1F5F9] hover:border-[#38BDF8]/60 disabled:opacity-40 whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#7C5CFF]/60 disabled:opacity-40 whitespace-nowrap"
                 >
                   Cycle Bond
                 </button>
@@ -690,7 +953,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   type="button"
                   onClick={handleInvertChirality}
                   title="Invert chirality (swap substituents R ↔ S)"
-                  className="px-2 py-1 rounded bg-[#131B2E] border border-[#283757] text-[11px] font-medium text-[#FBBF24] hover:bg-[#19243B] whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-full bg-amber-500/12 border border-amber-500/45 text-[11px] font-semibold text-amber-600 dark:text-[#FBBF24] hover:bg-amber-500/20 whitespace-nowrap"
                 >
                   Invert R/S
                 </button>
@@ -700,7 +963,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   disabled={selectedAtomId === null || displayMolecule.atoms.length <= 1}
                   aria-label="Delete selected atom"
                   title="Delete selected atom"
-                  className="p-1 rounded bg-[#131B2E] border border-[#283757] text-[#FB7185] hover:bg-[#FB7185]/10 disabled:opacity-40"
+                  className="p-1.5 rounded-full bg-rose-500/10 border border-rose-500/35 text-rose-500 dark:text-[#FB7185] hover:bg-rose-500/20 disabled:opacity-40"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -708,25 +971,26 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             </div>
 
             {builderOpen && (
-              <div className="p-3 space-y-2.5 max-h-[38vh] lg:max-h-none overflow-y-auto">
+              <div className="px-3 py-2 space-y-2 max-h-[38vh] lg:max-h-none overflow-y-auto">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* 3 Categorized Tabs */}
-                  <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#131B2E] border border-[#283757] overflow-x-auto max-w-full">
+                  {/* 4 Categorized Puzzle Tabs */}
+                  <div className="flex items-center gap-1 p-0.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] overflow-x-auto max-w-full">
                     {(
                       [
-                        ['functional', 'Functional Groups (7)'],
-                        ['block', 'Puzzle Blocks (6)'],
-                        ['atom', 'Atoms (9)'],
+                        ['functional', `Functional (${pieceCounts.functional})`],
+                        ['chain', `Chains (${pieceCounts.chain})`],
+                        ['ring', `Rings (${pieceCounts.ring})`],
+                        ['atom', `Atoms (${pieceCounts.atom})`],
                       ] as const
                     ).map(([id, label]) => (
                       <button
                         key={id}
                         type="button"
                         onClick={() => setBuilderTab(id)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${
                           builderTab === id
-                            ? 'bg-[#19243B] text-[#38BDF8]'
-                            : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                            ? 'bg-[#7C5CFF] text-white font-semibold shadow-xs'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {label}
@@ -736,16 +1000,16 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
 
                   {/* Bond Order & Stereo Selectors */}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <div className="flex items-center gap-1 bg-[#131B2E] border border-[#283757] rounded-lg p-0.5">
+                    <div className="flex items-center gap-0.5 bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] rounded-full p-0.5">
                       {([1, 2, 3] as const).map((ord) => (
                         <button
                           key={ord}
                           type="button"
                           onClick={() => setBondOrder(ord)}
-                          className={`px-2 py-0.5 rounded text-[11px] font-mono-tabular whitespace-nowrap ${
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono-tabular whitespace-nowrap ${
                             bondOrder === ord
-                              ? 'bg-[#38BDF8] text-[#070B14] font-bold'
-                              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                              ? 'bg-[#7C5CFF] text-white font-bold'
+                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           {ord === 1 ? 'Single' : ord === 2 ? 'Double' : 'Triple'}
@@ -753,7 +1017,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-1 bg-[#131B2E] border border-[#283757] rounded-lg p-0.5">
+                    <div className="flex items-center gap-0.5 bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] rounded-full p-0.5">
                       {(
                         [
                           ['NONE', 'Normal'],
@@ -765,10 +1029,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                           key={st}
                           type="button"
                           onClick={() => setBondStereo(st)}
-                          className={`px-2.5 py-0.5 rounded text-[11px] whitespace-nowrap ${
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] whitespace-nowrap ${
                             bondStereo === st
-                              ? 'bg-[#19243B] text-[#F1F5F9] font-semibold'
-                              : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           {label}
@@ -778,7 +1042,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   </div>
                 </div>
 
-                {/* Draggable / Tappable Pieces Grid */}
+                {/* Draggable / Tappable Puzzle Chips */}
                 <div className="flex flex-wrap gap-1.5">
                   {filteredPieces.map((piece) => (
                     <button
@@ -790,12 +1054,12 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                         e.dataTransfer.effectAllowed = 'copy';
                       }}
                       onClick={() => handleSnapPiece(piece.id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#131B2E] hover:bg-[#19243B] border border-[#283757] hover:border-[#38BDF8] text-left transition-colors flex items-center gap-2 cursor-grab active:cursor-grabbing"
+                      className="px-3 py-1.5 rounded-2xl bg-[var(--bg-surface-muted)] hover:bg-[#7C5CFF]/12 border border-[var(--border-hairline)] hover:border-[#7C5CFF]/60 text-left transition-all flex items-center gap-2 cursor-grab active:cursor-grabbing active:scale-95"
                     >
-                      <span className="font-mono-tabular text-xs font-semibold text-[#38BDF8]">
+                      <span className="font-mono-tabular text-xs font-bold text-[#6D4AFF] dark:text-[#A78BFA]">
                         {piece.label}
                       </span>
-                      <span className="text-[11px] text-[#94A3B8]">{piece.name}</span>
+                      <span className="text-[11px] text-[var(--text-secondary)]">{piece.name}</span>
                     </button>
                   ))}
                 </div>
@@ -804,258 +1068,464 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Right Stereochemistry Analyzer & AI Tutor Drawer */}
+        {/* Right Stereochemistry, Planes & All-Isomers Drawer */}
         {inspectorOpen && (
-          <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 bg-[#0D1322] border-t lg:border-t-0 lg:border-l border-[#283757] overflow-y-auto p-4 space-y-5">
-            {/* Instant Local Stereochemistry Summary */}
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-sm font-semibold text-[#F1F5F9] flex items-center gap-2">
-                  <Atom className="w-4 h-4 text-[#38BDF8]" />
-                  <span>Stereochemistry Analyzer</span>
-                </h2>
-                <button
-                  type="button"
-                  onClick={handleDeepAiAnalysis}
-                  disabled={aiLoading}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#19243B] hover:bg-[#19243B]/80 border border-[#38BDF8]/70 text-xs font-medium text-[#38BDF8] flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
-                >
-                  {aiLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
-                  )}
-                  <span>{aiLoading ? 'Analyzing...' : 'Deep AI Analyze'}</span>
-                </button>
-              </div>
+          <aside className="w-full lg:w-[375px] xl:w-[405px] shrink-0 bg-[var(--bg-surface)] border-t lg:border-t-0 lg:border-l border-[var(--border-hairline)] overflow-y-auto p-4 space-y-5">
+            {/* Inspector Segmented Switcher */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+              <button
+                type="button"
+                onClick={() => setInspectorTab('stereo')}
+                className={`py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  inspectorTab === 'stereo'
+                    ? 'bg-[#7C5CFF] text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Stereo & Planes
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectorTab('isomers')}
+                className={`py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  inspectorTab === 'isomers'
+                    ? 'bg-[#7C5CFF] text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                All Isomers & Stereomers
+              </button>
+            </div>
 
-              {/* Key Quantitative Readout Grid */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-2.5 rounded-lg bg-[#131B2E] border border-[#283757]">
-                  <p className="text-[11px] text-[#64748B]">Optical Activity</p>
-                  <p className={`text-xs font-semibold mt-0.5 ${opticalColorClass}`}>
-                    {aiAnalysis?.opticalActivity || localStereo.opticalActivity}
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-[#131B2E] border border-[#283757]">
-                  <p className="text-[11px] text-[#64748B]">Stereoisomers</p>
-                  <p className="font-mono-tabular text-sm font-semibold text-[#F1F5F9] mt-0.5">
-                    {aiAnalysis?.totalStereoisomers ?? localStereo.totalStereoisomersEstimate}
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-[#131B2E] border border-[#283757]">
-                  <p className="text-[11px] text-[#64748B]">Geometric (E/Z)</p>
-                  <p className="font-mono-tabular text-xs font-semibold text-[#38BDF8] mt-0.5">
-                    {aiAnalysis?.geometricInfo?.hasGeometricIsomerism
-                      ? aiAnalysis.geometricInfo.configuration
-                      : localStereo.geometricConfig !== 'None'
-                        ? `(${localStereo.geometricConfig}) Alkene`
-                        : 'None'}
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-[#131B2E] border border-[#283757]">
-                  <p className="text-[11px] text-[#64748B]">Chiral Centers</p>
-                  <p className="font-mono-tabular text-sm font-semibold text-[#FBBF24] mt-0.5">
-                    {aiAnalysis
-                      ? aiAnalysis.chiralCenters.length
-                      : localStereo.chiralCenters.length}
-                  </p>
-                </div>
-              </div>
-
-              {/* Valence Warnings */}
-              {localStereo.valenceWarnings.length > 0 && (
-                <div className="p-2.5 rounded-lg bg-[#FB7185]/10 border border-[#FB7185]/40 text-xs text-[#FB7185] space-y-1">
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>Valence Check</span>
+            {inspectorTab === 'stereo' ? (
+              <>
+                {/* Instant Local Stereochemistry Summary */}
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <Atom className="w-4 h-4 text-[#7C5CFF]" />
+                      <span>Stereochemistry Analyzer</span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={handleDeepAiAnalysis}
+                      disabled={aiLoading}
+                      className="px-3 py-1.5 rounded-full bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 border border-[#7C5CFF]/50 text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA] flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {aiLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      <span>{aiLoading ? 'Analyzing...' : 'Deep AI Analyze'}</span>
+                    </button>
                   </div>
-                  {localStereo.valenceWarnings.map((w, i) => (
-                    <p key={i} className="font-mono-tabular text-[11px]">
-                      {w}
-                    </p>
-                  ))}
-                </div>
-              )}
 
-              {/* Chiral Centers & CIP Priority Breakdown */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-[#94A3B8]">
-                  CIP Priority Assignments
-                </h3>
-                {aiAnalysis && aiAnalysis.chiralCenters.length > 0 ? (
+                  {/* Key Quantitative Readout Grid */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="text-[11px] text-[var(--text-muted)]">Optical Activity</p>
+                      <p className={`text-xs font-bold mt-0.5 ${opticalColorClass}`}>
+                        {aiAnalysis?.opticalActivity || localStereo.opticalActivity}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="text-[11px] text-[var(--text-muted)]">Stereoisomers</p>
+                      <p className="font-mono-tabular text-sm font-bold text-[var(--text-primary)] mt-0.5">
+                        {aiAnalysis?.totalStereoisomers ?? localStereo.totalStereoisomersEstimate}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="text-[11px] text-[var(--text-muted)]">Geometric (E/Z)</p>
+                      <p className="font-mono-tabular text-xs font-bold text-sky-600 dark:text-[#38BDF8] mt-0.5">
+                        {aiAnalysis?.geometricInfo?.hasGeometricIsomerism
+                          ? aiAnalysis.geometricInfo.configuration
+                          : localStereo.geometricConfig !== 'None'
+                            ? `(${localStereo.geometricConfig}) ${localStereo.geometricConfig === 'Z' ? 'Cis' : 'Trans'}`
+                            : 'None'}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="text-[11px] text-[var(--text-muted)]">Chiral Centers</p>
+                      <p className="font-mono-tabular text-sm font-bold text-amber-600 dark:text-[#FBBF24] mt-0.5">
+                        {aiAnalysis
+                          ? aiAnalysis.chiralCenters.length
+                          : localStereo.chiralCenters.length}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Hybridization & Molecular Planes Interactive Concept Strip */}
+                  <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#7C5CFF]/10 via-[var(--bg-surface-muted)] to-sky-500/10 border border-[#7C5CFF]/25 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-display text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-[#7C5CFF]" />
+                        <span>How Hybridization Creates Planes</span>
+                      </h3>
+                      <span className="text-[10px] font-mono-tabular text-[var(--text-muted)]">
+                        Tap to demo
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          ['sp3', 'sp³ Tetrahedral'],
+                          ['sp2-cis', 'sp² Cis (Z)'],
+                          ['sp2-trans', 'sp² Trans (E)'],
+                          ['sp', 'sp Linear'],
+                          ['allene', 'Allene 90°'],
+                        ] as const
+                      ).map(([kind, label]) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          onClick={() => handleLoadHybridDemo(kind)}
+                          className="px-2.5 py-1 rounded-full bg-[var(--bg-surface)] hover:bg-[#7C5CFF] hover:text-white border border-[var(--border-hairline)] text-[11px] font-medium text-[var(--text-primary)] transition-colors"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                      <strong className="text-[var(--text-primary)]">sp²</strong> flattens bonds into a{' '}
+                      <span className="text-[#6D4AFF] dark:text-[#A78BFA] font-semibold">120° plane</span>{' '}
+                      and locks C=C rotation via the π-bond, causing Cis/Trans (E/Z) across the{' '}
+                      <span className="text-emerald-600 dark:text-[#34D399] font-semibold">emerald axis</span>.{' '}
+                      <strong className="text-[var(--text-primary)]">sp³</strong> splits bonds into two{' '}
+                      <span className="text-sky-600 dark:text-[#38BDF8] font-semibold">90° orthogonal planes</span>{' '}
+                      enabling 3D R/S chirality.
+                    </p>
+                  </div>
+
+                  {/* Valence Warnings */}
+                  {localStereo.valenceWarnings.length > 0 && (
+                    <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185] space-y-1">
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Valence Check</span>
+                      </div>
+                      {localStereo.valenceWarnings.map((w, i) => (
+                        <p key={i} className="font-mono-tabular text-[11px]">
+                          {w}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Chiral Centers & CIP Priority Breakdown */}
                   <div className="space-y-2">
-                    {aiAnalysis.chiralCenters.map((cc, idx) => (
+                    <h3 className="text-xs font-bold text-[var(--text-secondary)]">
+                      CIP Priority Assignments
+                    </h3>
+                    {aiAnalysis && aiAnalysis.chiralCenters.length > 0 ? (
+                      <div className="space-y-2">
+                        {aiAnalysis.chiralCenters.map((cc, idx) => (
+                          <div
+                            key={idx}
+                            className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] space-y-1"
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                                Atom C#{cc.atomIndex}
+                              </span>
+                              <span
+                                className={`font-mono-tabular font-bold ${
+                                  cc.configuration === 'R'
+                                    ? 'text-emerald-600 dark:text-[#34D399]'
+                                    : 'text-amber-600 dark:text-[#FBBF24]'
+                                }`}
+                              >
+                                ({cc.configuration})
+                              </span>
+                            </div>
+                            <p className="font-mono-tabular text-[11px] text-[var(--text-secondary)]">
+                              {cc.priorities.map((p, i) => `${i + 1}: ${p}`).join('  ›  ')}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : localStereo.chiralCenters.length > 0 ? (
+                      <div className="space-y-2">
+                        {localStereo.chiralCenters.map((cc) => (
+                          <button
+                            key={cc.atomId}
+                            type="button"
+                            onClick={() => setSelectedAtomId(cc.atomId)}
+                            className="w-full text-left p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF]/60 border border-[var(--border-hairline)] space-y-1 transition-colors"
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                                Stereocenter C#{cc.atomId}
+                              </span>
+                              <span
+                                className={`font-mono-tabular font-bold ${
+                                  cc.configuration === 'R'
+                                    ? 'text-emerald-600 dark:text-[#34D399]'
+                                    : 'text-amber-600 dark:text-[#FBBF24]'
+                                }`}
+                              >
+                                ({cc.configuration})
+                              </span>
+                            </div>
+                            <p className="font-mono-tabular text-[11px] text-[var(--text-secondary)]">
+                              {cc.priorities.map((p) => `${p.rank}: ${p.label}`).join('  ›  ')}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        No sp³ tetrahedral chiral centers detected in the current structure.
+                      </p>
+                    )}
+                  </div>
+
+                  {aiError && (
+                    <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185]">
+                      {aiError}
+                    </div>
+                  )}
+
+                  {/* Deep AI Results */}
+                  {aiAnalysis && (
+                    <div className="space-y-3 pt-3 border-t border-[var(--border-hairline)]">
+                      <div>
+                        <h3 className="text-xs font-bold text-teal-600 dark:text-[#2DD4BF] flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5" />
+                          <span>Symmetry Elements</span>
+                        </h3>
+                        <p className="text-xs text-[var(--text-secondary)] mt-1">
+                          {aiAnalysis.symmetryElements.join(' · ')}
+                        </p>
+                      </div>
+
+                      {aiAnalysis.geometricInfo.planeExplanation && (
+                        <div>
+                          <h3 className="text-xs font-bold text-sky-600 dark:text-[#38BDF8] flex items-center gap-1.5">
+                            <GitBranch className="w-3.5 h-3.5" />
+                            <span>Geometric / Plane Analysis</span>
+                          </h3>
+                          <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                            {aiAnalysis.geometricInfo.planeExplanation}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="p-3.5 rounded-2xl bg-[#7C5CFF]/10 border border-[#7C5CFF]/35">
+                        <h3 className="text-xs font-bold text-[#6D4AFF] dark:text-[#A78BFA]">
+                          JEE Advanced Insight
+                        </h3>
+                        <p className="text-xs text-[var(--text-primary)] mt-1 leading-relaxed">
+                          {aiAnalysis.jeeInsight}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeMolecule(
+                            {
+                              ...displayMolecule,
+                              iupacName: aiAnalysis.iupacName,
+                              commonName: aiAnalysis.commonName,
+                              opticalActivityHint: aiAnalysis.opticalActivity,
+                              description: aiAnalysis.jeeInsight,
+                            },
+                            false,
+                          )
+                        }
+                        className="w-full py-2 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Apply AI IUPAC & Common Name</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {!aiAnalysis && displayMolecule.description && (
+                    <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        {displayMolecule.description}
+                      </p>
+                    </div>
+                  )}
+                </section>
+
+                {/* Quick JEE Study Tutor Q&A */}
+                <section className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
+                  <h2 className="font-display text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-[#7C5CFF]" />
+                    <span>Ask JEE Chemistry Tutor</span>
+                  </h2>
+                  <form onSubmit={handleAskTutor} className="flex gap-1.5">
+                    <label htmlFor="tutor-input" className="sr-only">
+                      Ask a stereochemistry question about this molecule
+                    </label>
+                    <input
+                      id="tutor-input"
+                      type="text"
+                      value={tutorQuestion}
+                      onChange={(e) => setTutorQuestion(e.target.value)}
+                      placeholder="e.g., Why does sp² lock cis/trans planes?"
+                      className="flex-1 min-w-0 h-9 px-3.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#7C5CFF]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={tutorLoading || !tutorQuestion.trim()}
+                      aria-label="Send question to JEE tutor"
+                      className="h-9 w-9 shrink-0 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white flex items-center justify-center disabled:opacity-45 transition-colors"
+                    >
+                      {tutorLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </form>
+                  {tutorAnswer && (
+                    <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[#7C5CFF]/35 text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
+                      {tutorAnswer}
+                    </div>
+                  )}
+                </section>
+              </>
+            ) : (
+              /* TAB 2: ALL POSSIBLE ISOMERS & STEREOMERS OF ACTIVE MOLECULE */
+              <section className="space-y-4">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] space-y-2.5">
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                      All Isomers & Stereomers
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      Explore every enantiomer, diastereomer, E/Z geometric, chain, position & functional isomer for{' '}
+                      <span className="font-mono-tabular font-semibold text-[#6D4AFF] dark:text-[#A78BFA]">
+                        {localStereo.formula}
+                      </span>
+                      .
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={labIsomersLoading}
+                    onClick={() => void handleGenerateLabIsomers()}
+                    className="w-full py-2.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-sm"
+                  >
+                    {labIsomersLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {labIsomersLoading
+                        ? 'Computing 3D Isomers...'
+                        : 'Generate All Structural & Stereoisomers (AI 3D)'}
+                    </span>
+                  </button>
+                </div>
+
+                {labIsomersError && (
+                  <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185]">
+                    {labIsomersError}
+                  </div>
+                )}
+
+                {/* Curated instant family if formula matches */}
+                {matchingFamily && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-[var(--text-secondary)]">
+                      Curated JEE Family · {matchingFamily.title}
+                    </p>
+                    {matchingFamily.isomers.map((iso) => {
+                      const isCurrent = iso.molecule.id === displayMolecule.id;
+                      return (
+                        <div
+                          key={iso.id}
+                          className={`p-3 rounded-2xl border transition-colors space-y-1.5 ${
+                            isCurrent
+                              ? 'bg-[#7C5CFF]/12 border-[#7C5CFF]'
+                              : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                                {iso.molecule.iupacName}
+                              </p>
+                              <p className="text-[11px] text-[var(--text-secondary)]">
+                                {iso.molecule.commonName} ·{' '}
+                                <span className="text-[#6D4AFF] dark:text-[#A78BFA] font-semibold">
+                                  {iso.category}
+                                </span>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowHybridPlanes(true);
+                                onChangeMolecule({ ...iso.molecule }, true);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-[#7C5CFF] text-white text-[11px] font-semibold flex items-center gap-0.5 shrink-0"
+                            >
+                              <span>Load</span>
+                              <ArrowUpRight className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                            {iso.keyDifference}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* AI Generated Isomers for ANY custom/PubChem molecule */}
+                {labIsomers.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-[#6D4AFF] dark:text-[#A78BFA]">
+                      AI-Generated 3D Isomers ({labIsomers.length})
+                    </p>
+                    {labIsomers.map((iso, idx) => (
                       <div
                         key={idx}
-                        className="p-2.5 rounded-lg bg-[#131B2E] border border-[#283757] space-y-1"
+                        className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] space-y-1.5"
                       >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono-tabular text-[#F1F5F9]">
-                            Atom C#{cc.atomIndex}
-                          </span>
-                          <span
-                            className={`font-mono-tabular font-bold ${
-                              cc.configuration === 'R'
-                                ? 'text-[#34D399]'
-                                : 'text-[#FBBF24]'
-                            }`}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                              {iso.iupacName}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-secondary)]">
+                              {iso.commonName} ·{' '}
+                              <span className="text-sky-600 dark:text-[#38BDF8] font-semibold">
+                                {iso.category}
+                              </span>
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowHybridPlanes(true);
+                              onChangeMolecule(iso.molecule, true);
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-[#7C5CFF] text-white text-[11px] font-semibold flex items-center gap-0.5 shrink-0"
                           >
-                            ({cc.configuration})
-                          </span>
+                            <span>3D View</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
                         </div>
-                        <p className="font-mono-tabular text-[11px] text-[#94A3B8]">
-                          {cc.priorities.map((p, i) => `${i + 1}: ${p}`).join('  ›  ')}
+                        <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                          {iso.keyDifference}
                         </p>
                       </div>
                     ))}
                   </div>
-                ) : localStereo.chiralCenters.length > 0 ? (
-                  <div className="space-y-2">
-                    {localStereo.chiralCenters.map((cc) => (
-                      <button
-                        key={cc.atomId}
-                        type="button"
-                        onClick={() => setSelectedAtomId(cc.atomId)}
-                        className="w-full text-left p-2.5 rounded-lg bg-[#131B2E] hover:bg-[#19243B] border border-[#283757] space-y-1 transition-colors"
-                      >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono-tabular text-[#F1F5F9]">
-                            Stereocenter C#{cc.atomId}
-                          </span>
-                          <span
-                            className={`font-mono-tabular font-bold ${
-                              cc.configuration === 'R'
-                                ? 'text-[#34D399]'
-                                : 'text-[#FBBF24]'
-                            }`}
-                          >
-                            ({cc.configuration})
-                          </span>
-                        </div>
-                        <p className="font-mono-tabular text-[11px] text-[#94A3B8]">
-                          {cc.priorities.map((p) => `${p.rank}: ${p.label}`).join('  ›  ')}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#64748B]">
-                    No sp³ tetrahedral chiral centers detected in the current structure.
-                  </p>
                 )}
-              </div>
-
-              {/* AI Error */}
-              {aiError && (
-                <div className="p-2.5 rounded-lg bg-[#FB7185]/10 border border-[#FB7185]/40 text-xs text-[#FB7185]">
-                  {aiError}
-                </div>
-              )}
-
-              {/* Deep AI Results: Symmetry, Geometric Plane & JEE Insight */}
-              {aiAnalysis && (
-                <div className="space-y-3 pt-2 border-t border-[#283757]">
-                  <div>
-                    <h3 className="text-xs font-semibold text-[#2DD4BF] flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Symmetry Elements</span>
-                    </h3>
-                    <p className="text-xs text-[#94A3B8] mt-1">
-                      {aiAnalysis.symmetryElements.join(' · ')}
-                    </p>
-                  </div>
-
-                  {aiAnalysis.geometricInfo.planeExplanation && (
-                    <div>
-                      <h3 className="text-xs font-semibold text-[#38BDF8] flex items-center gap-1.5">
-                        <GitBranch className="w-3.5 h-3.5" />
-                        <span>Geometric / Plane Analysis</span>
-                      </h3>
-                      <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
-                        {aiAnalysis.geometricInfo.planeExplanation}
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="p-3 rounded-lg bg-[#131B2E] border border-[#38BDF8]/40">
-                    <h3 className="text-xs font-semibold text-[#38BDF8]">
-                      JEE Advanced Insight
-                    </h3>
-                    <p className="text-xs text-[#F1F5F9] mt-1 leading-relaxed">
-                      {aiAnalysis.jeeInsight}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChangeMolecule(
-                        {
-                          ...displayMolecule,
-                          iupacName: aiAnalysis.iupacName,
-                          commonName: aiAnalysis.commonName,
-                          opticalActivityHint: aiAnalysis.opticalActivity,
-                          description: aiAnalysis.jeeInsight,
-                        },
-                        false,
-                      )
-                    }
-                    className="w-full py-1.5 rounded-lg bg-[#19243B] hover:bg-[#38BDF8]/20 border border-[#38BDF8]/50 text-xs font-medium text-[#38BDF8] flex items-center justify-center gap-1.5"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Apply AI IUPAC & Common Name</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Curated Preset Description */}
-              {!aiAnalysis && displayMolecule.description && (
-                <div className="p-3 rounded-lg bg-[#131B2E] border border-[#283757]">
-                  <p className="text-xs text-[#94A3B8] leading-relaxed">
-                    {displayMolecule.description}
-                  </p>
-                </div>
-              )}
-            </section>
-
-            {/* Quick JEE Study Tutor Q&A */}
-            <section className="pt-4 border-t border-[#283757] space-y-2.5">
-              <h2 className="font-display text-xs font-semibold text-[#F1F5F9] flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-[#A78BFA]" />
-                <span>Ask JEE Chemistry Tutor</span>
-              </h2>
-              <form onSubmit={handleAskTutor} className="flex gap-1.5">
-                <label htmlFor="tutor-input" className="sr-only">
-                  Ask a stereochemistry question about this molecule
-                </label>
-                <input
-                  id="tutor-input"
-                  type="text"
-                  value={tutorQuestion}
-                  onChange={(e) => setTutorQuestion(e.target.value)}
-                  placeholder="e.g., Why is this compound optically active?"
-                  className="flex-1 min-w-0 h-9 px-2.5 rounded-lg bg-[#131B2E] border border-[#283757] text-xs text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none focus:border-[#38BDF8]"
-                />
-                <button
-                  type="submit"
-                  disabled={tutorLoading || !tutorQuestion.trim()}
-                  aria-label="Send question to JEE tutor"
-                  className="h-9 w-9 shrink-0 rounded-lg bg-[#A78BFA] hover:bg-[#7C3AED] text-[#070B14] flex items-center justify-center disabled:opacity-45 transition-colors"
-                >
-                  {tutorLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </form>
-              {tutorAnswer && (
-                <div className="p-3 rounded-lg bg-[#131B2E] border border-[#A78BFA]/40 text-xs text-[#F1F5F9] leading-relaxed whitespace-pre-wrap">
-                  {tutorAnswer}
-                </div>
-              )}
-            </section>
+              </section>
+            )}
           </aside>
         )}
       </div>

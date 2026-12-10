@@ -13,6 +13,7 @@ export interface MolecularViewport3DProps {
   viewPlane?: ViewPlanePreset;
   resetTrigger?: number;
   showOrbitals?: boolean;
+  showHybridPlanes?: boolean;
   showChiral?: boolean;
   showSymmetry?: boolean;
   showHydrogens?: boolean;
@@ -121,6 +122,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
   viewPlane = 'FREE',
   resetTrigger = 0,
   showOrbitals = true,
+  showHybridPlanes = false,
   showChiral = true,
   showSymmetry = false,
   showHydrogens = true,
@@ -144,6 +146,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     molecule,
     selectedAtomId,
     showOrbitals,
+    showHybridPlanes,
     showChiral,
     showSymmetry,
     showHydrogens,
@@ -154,6 +157,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     molecule,
     selectedAtomId,
     showOrbitals,
+    showHybridPlanes,
     showChiral,
     showSymmetry,
     showHydrogens,
@@ -302,34 +306,37 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     const camTargetUp = new THREE.Vector3(0, 1, 0);
     let lastTime = performance.now();
 
-    // On-demand render scheduler with afterDraw fenceSync pacing for Software WebGL
+    // On-demand render scheduler with bounded afterDraw pacing for Software WebGL
     let frameId = 0;
+    let syncTimerId = 0;
     let renderBusy = false;
     let renderDirty = false;
+    let isUpdatingControls = false;
     let disposed = false;
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
       if (typeof gl.fenceSync !== 'function') {
-        frameId = window.setTimeout(cb, 80);
+        syncTimerId = window.setTimeout(cb, 45);
         return;
       }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
+      const startedAt = performance.now();
       const poll = () => {
         if (disposed) {
           if (sync) gl.deleteSync(sync);
           return;
         }
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
+        if (state === gl.UNSIGNALED && performance.now() - startedAt < 150) {
+          syncTimerId = window.setTimeout(poll, 8);
         } else {
           if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
+          syncTimerId = window.setTimeout(cb, 32);
         }
       };
-      frameId = window.setTimeout(poll, 5);
+      syncTimerId = window.setTimeout(poll, 8);
     };
 
     // Update 2D projected stereochemistry badges directly on DOM ref (zero React re-renders during drag)
@@ -431,7 +438,9 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
           }
         }
 
+        isUpdatingControls = true;
         const controlsChanged = controls.update();
+        isUpdatingControls = false;
         if (controlsChanged && !isSoftwareGl) {
           needsMoreFrames = true;
         }
@@ -453,11 +462,12 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
       });
     };
 
-    const disposeGroupChildren = (group: THREE.Group) => {
+    const disposeGroupChildren = (group: THREE.Object3D) => {
       for (const child of [...group.children]) {
-        if (child instanceof THREE.Group) {
+        if (child.children.length > 0) {
           disposeGroupChildren(child);
-        } else if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
+        }
+        if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.LineSegments) {
           // Only dispose non-shared geometries
           if (
             child.geometry !== sphereGeo &&
@@ -487,6 +497,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
         xOffset?: number;
         selectedId?: number | null;
         showOrbitals: boolean;
+        showHybridPlanes: boolean;
         showChiral: boolean;
         showSymmetry: boolean;
         showHydrogens: boolean;
@@ -852,6 +863,134 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
           subGroup.add(line);
         }
       }
+
+      // 6. Hybridization Molecular Planes & E/Z Divider Layer
+      if (opts.showHybridPlanes && !opts.isMirrorClone) {
+        const sp2Atoms = mol.atoms.filter((a) => a.element === 'C' && a.hybridization === 'SP2');
+        const sp3Atoms = mol.atoms.filter((a) => a.element === 'C' && a.hybridization === 'SP3');
+        const spAtoms = mol.atoms.filter((a) => a.element === 'C' && a.hybridization === 'SP');
+
+        // Render trigonal planar disks for sp2 carbons (showing 120 deg flat coplanar geometry)
+        for (const atom of sp2Atoms.slice(0, 8)) {
+          const adj = mol.bonds
+            .filter((b) => b.fromId === atom.id || b.toId === atom.id)
+            .map((b) => atomById.get(b.fromId === atom.id ? b.toId : b.fromId))
+            .filter((n): n is Atom3D => Boolean(n));
+          if (adj.length < 2) continue;
+
+          const v1 = new THREE.Vector3(adj[0].x - atom.x, adj[0].y - atom.y, adj[0].z - atom.z);
+          const v2 = new THREE.Vector3(adj[1].x - atom.x, adj[1].y - atom.y, adj[1].z - atom.z);
+          const normal = new THREE.Vector3().crossVectors(v1, v2);
+          if (normal.lengthSq() < 1e-4) continue;
+          normal.normalize();
+
+          const diskGeo = new THREE.CircleGeometry(1.55, 36);
+          const diskMat = new THREE.MeshBasicMaterial({
+            color: 0x8165ff,
+            transparent: true,
+            opacity: 0.16,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+          const disk = new THREE.Mesh(diskGeo, diskMat);
+          disk.position.set(atom.x, atom.y, atom.z);
+          disk.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+          disk.renderOrder = 3;
+
+          const borderGeo = new THREE.RingGeometry(1.52, 1.56, 40);
+          const borderMat = new THREE.MeshBasicMaterial({
+            color: 0xa78bfa,
+            transparent: true,
+            opacity: 0.65,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+          disk.add(new THREE.Mesh(borderGeo, borderMat));
+          subGroup.add(disk);
+        }
+
+        // Render luminous E/Z dividing axis plane along C=C double bonds
+        for (const bond of mol.bonds) {
+          if (bond.order !== 2) continue;
+          const a = atomById.get(bond.fromId);
+          const b = atomById.get(bond.toId);
+          if (!a || !b || a.element !== 'C' || b.element !== 'C') continue;
+          const axisDir = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z).normalize();
+          const mid = new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+          const pStart = mid.clone().addScaledVector(axisDir, -2.5);
+          const pEnd = mid.clone().addScaledVector(axisDir, 2.5);
+          const ezLineGeo = new THREE.BufferGeometry().setFromPoints([pStart, pEnd]);
+          const ezLineMat = new THREE.LineBasicMaterial({
+            color: 0x34d399,
+            transparent: true,
+            opacity: 0.85,
+          });
+          subGroup.add(new THREE.Line(ezLineGeo, ezLineMat));
+        }
+
+        // Render two orthogonal tetrahedral planes for focal sp3 carbon (selected or first chiral or first sp3)
+        const focalSp3 =
+          sp3Atoms.find((a) => a.id === opts.selectedId) ||
+          sp3Atoms.find((a) => Boolean(a.chiralLabel)) ||
+          sp3Atoms[0];
+        if (focalSp3) {
+          const adj = mol.bonds
+            .filter((b) => b.fromId === focalSp3.id || b.toId === focalSp3.id)
+            .map((b) => atomById.get(b.fromId === focalSp3.id ? b.toId : b.fromId))
+            .filter((n): n is Atom3D => Boolean(n));
+          if (adj.length >= 4) {
+            const makeTetPlane = (n1: Atom3D, n2: Atom3D, hex: number) => {
+              const v1 = new THREE.Vector3(n1.x - focalSp3.x, n1.y - focalSp3.y, n1.z - focalSp3.z);
+              const v2 = new THREE.Vector3(n2.x - focalSp3.x, n2.y - focalSp3.y, n2.z - focalSp3.z);
+              const norm = new THREE.Vector3().crossVectors(v1, v2);
+              if (norm.lengthSq() < 1e-4) return;
+              norm.normalize();
+              const pGeo = new THREE.PlaneGeometry(2.6, 2.6);
+              const pMat = new THREE.MeshBasicMaterial({
+                color: hex,
+                transparent: true,
+                opacity: 0.13,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+              });
+              const mesh = new THREE.Mesh(pGeo, pMat);
+              mesh.position.set(focalSp3.x, focalSp3.y, focalSp3.z);
+              mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), norm);
+              mesh.add(
+                new THREE.LineSegments(
+                  new THREE.EdgesGeometry(pGeo),
+                  new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0.65 }),
+                ),
+              );
+              mesh.renderOrder = 3;
+              subGroup.add(mesh);
+            };
+            makeTetPlane(adj[0], adj[1], 0x38bdf8);
+            makeTetPlane(adj[2], adj[3], 0xfbbf24);
+          }
+        }
+
+        // Render linear 180° axis guide for sp carbons
+        for (const atom of spAtoms.slice(0, 4)) {
+          const adj = mol.bonds
+            .filter((b) => b.fromId === atom.id || b.toId === atom.id)
+            .map((b) => atomById.get(b.fromId === atom.id ? b.toId : b.fromId))
+            .filter((n): n is Atom3D => Boolean(n));
+          if (adj.length < 1) continue;
+          const dir = new THREE.Vector3(adj[0].x - atom.x, adj[0].y - atom.y, adj[0].z - atom.z).normalize();
+          const origin = new THREE.Vector3(atom.x, atom.y, atom.z);
+          const axisGeo = new THREE.BufferGeometry().setFromPoints([
+            origin.clone().addScaledVector(dir, -2.4),
+            origin.clone().addScaledVector(dir, 2.4),
+          ]);
+          subGroup.add(
+            new THREE.Line(
+              axisGeo,
+              new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.85 }),
+            ),
+          );
+        }
+      }
     };
 
     const rebuildScene = () => {
@@ -862,6 +1001,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
         molecule: mol,
         selectedAtomId: selId,
         showOrbitals: orb,
+        showHybridPlanes: hybPlanes,
         showChiral: chi,
         showSymmetry: sym,
         showHydrogens: hyd,
@@ -876,6 +1016,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
           xOffset: -sep,
           selectedId: selId,
           showOrbitals: false,
+          showHybridPlanes: false,
           showChiral: chi,
           showSymmetry: false,
           showHydrogens: hyd,
@@ -891,6 +1032,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
           xOffset: sep,
           selectedId: null,
           showOrbitals: false,
+          showHybridPlanes: false,
           showChiral: false,
           showSymmetry: false,
           showHydrogens: hyd,
@@ -919,6 +1061,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
         buildMoleculeMeshes(moleculeGroup, mol, {
           selectedId: selId,
           showOrbitals: orb,
+          showHybridPlanes: hybPlanes,
           showChiral: chi,
           showSymmetry: sym,
           showHydrogens: hyd,
@@ -945,7 +1088,9 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
       requestRender();
     };
 
-    controls.addEventListener('change', requestRender);
+    controls.addEventListener('change', () => {
+      if (!isUpdatingControls) requestRender();
+    });
     controls.addEventListener('start', () => {
       camAnimActive = false;
     });
@@ -1027,7 +1172,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      clearTimeout(syncTimerId);
       resizeObserver.disconnect();
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -1063,6 +1208,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     molecule,
     selectedAtomId,
     showOrbitals,
+    showHybridPlanes,
     showChiral,
     showSymmetry,
     showHydrogens,

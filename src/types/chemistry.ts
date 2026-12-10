@@ -1,7 +1,8 @@
 export type Hybridization = 'SP3' | 'SP2' | 'SP' | 'NONE';
 export type BondStereo = 'NONE' | 'WEDGE' | 'DASH';
 export type ViewPlanePreset = 'FREE' | 'XY' | 'XZ' | 'YZ';
-export type AppModule = 'lab' | 'isomers' | 'scan' | 'toolkit';
+export type AppModule = 'home' | 'lab' | 'isomers' | 'syllabus' | 'scan' | 'toolkit';
+export type ThemeMode = 'dark' | 'light';
 
 export interface Atom3D {
   id: number;
@@ -27,6 +28,14 @@ export interface SymmetryPlane3D {
   label: string;
 }
 
+export interface PubChemRelatedIsomer {
+  cid: number;
+  iupacName: string;
+  title: string;
+  formula: string;
+  isomericSmiles?: string;
+}
+
 export interface Molecule3D {
   id: string;
   iupacName: string;
@@ -41,6 +50,14 @@ export interface Molecule3D {
   source: 'BUILDER' | 'PUBCHEM' | 'SCAN' | 'ISOMER' | 'PRESET';
   description?: string;
   stereoSummary?: string;
+  pubchemCid?: number;
+  canonicalSmiles?: string;
+  isomericSmiles?: string;
+  xlogp?: number | null;
+  tpsa?: number | null;
+  hBondDonorCount?: number | null;
+  hBondAcceptorCount?: number | null;
+  relatedPubChemIsomers?: PubChemRelatedIsomer[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -128,6 +145,11 @@ export interface SavedScanRecord {
   hybridizationSummary: string;
   stereochemistrySummary: string;
   propertiesSummary: string;
+  possibleIsomers?: Array<{
+    name: string;
+    type: string;
+    note: string;
+  }>;
   reactionPathways: ScanReactionPathway[];
   atoms: Atom3D[];
   bonds: Bond3D[];
@@ -156,7 +178,7 @@ export interface BuilderPiece {
   label: string;
   formulaTag: string;
   name: string;
-  category: 'functional' | 'block' | 'atom';
+  category: 'functional' | 'chain' | 'ring' | 'atom';
   defaultOrder?: 1 | 2 | 3;
 }
 
@@ -223,4 +245,35 @@ export interface NamedReaction {
   stereoRule: string;
   mechanismNote: string;
   relatedPresetId: string;
+}
+
+export interface JeeSyllabusTopic {
+  id: string;
+  title: string;
+  keyEquation: string;
+  mechanismSteps: string[];
+  whyItHappens: string;
+  jeeTrap: string;
+  relatedPresetId?: string;
+}
+
+export interface JeeSyllabusChapter {
+  id: string;
+  number: string;
+  title: string;
+  classLevel: 'Class 11' | 'Class 12';
+  weightage: 'High Yield' | 'Core Concept' | 'Scoring';
+  accentTone: 'indigo' | 'sky' | 'amber' | 'emerald' | 'rose' | 'teal';
+  summary: string;
+  topics: JeeSyllabusTopic[];
+}
+
+export interface ReagentFlashcard {
+  id: string;
+  reagent: string;
+  category: string;
+  transformation: string;
+  stereochemistry: string;
+  whyRule: string;
+  relatedPresetId?: string;
 }

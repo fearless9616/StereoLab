@@ -165,12 +165,12 @@ app.post('/api/gemini/generate-isomers', async (req: Request, res: Response) => 
 
     const ai = getGeminiClient();
     const prompt = `You are a JEE Advanced Organic Chemistry expert.
-Generate 4 distinct, chemically valid isomers (mixing stereoisomers and structural isomers where chemically possible) for:
+Generate up to 6 distinct, chemically valid isomers covering ALL major applicable stereoisomers (Enantiomer, Diastereomer, E/Z Geometric, Meso Compound, Conformer) and structural isomers (Chain Isomer, Position Isomer, Functional Isomer, Tautomer, Metamer) for:
 - IUPAC Name: ${iupacName || 'Unknown'}
 - Common Name: ${commonName || 'Unknown'}
 - Molecular Formula: ${formula}
 
-For EVERY isomer, provide realistic 3D Cartesian coordinates in Angstroms (C-C ~1.54 Å, C=C ~1.34 Å, C-H ~1.09 Å, C-O ~1.43 Å, tetrahedral 109.5° or trigonal planar 120°), with integer atom IDs starting at 0, valid valence bonds, exact formula matching "${formula}", category from ["Enantiomer", "Diastereomer", "E/Z Geometric", "Meso Compound", "Chain Isomer", "Position Isomer", "Functional Isomer", "Metamer", "Tautomer", "Conformer"], and a concise keyDifference note comparing it to the parent compound.`;
+For EVERY isomer, provide realistic 3D Cartesian coordinates in Angstroms (C-C ~1.54 Å, C=C ~1.34 Å, C-H ~1.09 Å, C-O ~1.43 Å, tetrahedral 109.5° or trigonal planar 120°), with integer atom IDs starting at 0, valid valence bonds, exact formula matching "${formula}", category from ["Enantiomer", "Diastereomer", "E/Z Geometric", "Meso Compound", "Chain Isomer", "Position Isomer", "Functional Isomer", "Metamer", "Tautomer", "Conformer"], and a concise keyDifference note explaining the structural/stereochemical difference and physical property impact (dipole, BP/MP, optical rotation).`;
 
     const response = await ai.models.generateContent({
       model: MODEL_NAME,
@@ -257,10 +257,11 @@ Inspect the provided image (which may be a textbook chemical diagram, handwritte
 Identify the chemical compound and reconstruct a clean, chemically accurate 3D molecular graph (atoms with integer ids starting from 0 and realistic 3D VSEPR coordinates in Angstroms centered around origin, plus explicit hydrogens and bonds with orders 1, 2, or 3).
 Also provide:
 - iupacName, commonName, formula
-- hybridizationSummary (concise breakdown of sp3/sp2/sp atoms and geometries)
-- stereochemistrySummary (chiral centers, R/S, E/Z, optical activity)
-- propertiesSummary (polarity, H-bonding, acidity/basicity, stability)
-- reactionPathways (4 to 6 key Class 11 & 12 JEE Organic Chemistry reactions with name, reagents, product, and mechanismNote).`;
+- hybridizationSummary (breakdown of sp3/sp2/sp atoms, bond angles, and molecular planes)
+- stereochemistrySummary (chiral centers, CIP R/S, E/Z cis-trans, symmetry planes, optical activity)
+- propertiesSummary (polarity, dipole, H-bonding, acidity/basicity, stability)
+- possibleIsomers (3 to 5 key possible structural isomers and stereoisomers with name, type, and brief note)
+- reactionPathways (4 to 6 key Class 11 & 12 JEE Organic Chemistry reactions with name, reagents, product, and mechanismNote explaining WHY the mechanism proceeds that way).`;
 
     const response = await ai.models.generateContent({
       model: MODEL_NAME,
@@ -286,6 +287,18 @@ Also provide:
             hybridizationSummary: { type: Type.STRING },
             stereochemistrySummary: { type: Type.STRING },
             propertiesSummary: { type: Type.STRING },
+            possibleIsomers: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  name: { type: Type.STRING },
+                  type: { type: Type.STRING },
+                  note: { type: Type.STRING },
+                },
+                required: ['name', 'type', 'note'],
+              },
+            },
             reactionPathways: {
               type: Type.ARRAY,
               items: {
@@ -333,6 +346,7 @@ Also provide:
             'hybridizationSummary',
             'stereochemistrySummary',
             'propertiesSummary',
+            'possibleIsomers',
             'reactionPathways',
             'atoms',
             'bonds',

@@ -3,13 +3,14 @@ import type { User } from 'firebase/auth';
 import {
   Atom,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   Cloud,
   CloudDownload,
   FlaskConical,
+  GraduationCap,
+  Home,
+  Moon,
   ScanLine,
-  Settings,
+  Sun,
   X,
 } from 'lucide-react';
 import type {
@@ -17,6 +18,7 @@ import type {
   Molecule3D,
   QuizStats,
   SavedScanRecord,
+  ThemeMode,
 } from './types/chemistry';
 import { LACTIC_ACID_R } from './chemistry/presets';
 import {
@@ -44,11 +46,17 @@ import {
   uploadCloudBackup,
   type DriveBackupSummary,
 } from './services/driveBackup';
+import { HomeWorkspace } from './components/HomeWorkspace';
 import { LabWorkspace } from './components/LabWorkspace';
 import { IsomersWorkspace } from './components/IsomersWorkspace';
+import { SyllabusWorkspace } from './components/SyllabusWorkspace';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
-import { ToolkitWorkspace } from './components/ToolkitWorkspace';
+import { ToolkitWorkspace, type ToolkitToolId } from './components/ToolkitWorkspace';
 import { SettingsAuthModal } from './components/SettingsAuthModal';
+
+const THEME_STORAGE_KEY = 'stereolab_theme_mode';
+const MASTERED_TOPICS_KEY = 'stereolab_mastered_topics_v1';
+const MASTERED_FLASHCARDS_KEY = 'stereolab_mastered_flashcards_v1';
 
 class AppErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -64,18 +72,18 @@ class AppErrorBoundary extends Component<
   render() {
     if (this.state.error) {
       return (
-        <div className="min-h-screen bg-[#070B14] text-[#F1F5F9] flex items-center justify-center p-6">
-          <div className="max-w-md w-full p-6 rounded-xl bg-[#0D1322] border border-[#FB7185]/60 space-y-3">
-            <h1 className="font-display text-lg font-semibold text-[#FB7185]">
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
+          <div className="max-w-md w-full p-6 ios-card space-y-3">
+            <h1 className="font-display text-lg font-bold text-rose-500">
               StereoLab 3D encountered an error
             </h1>
-            <p className="text-xs text-[#94A3B8] font-mono-tabular break-words">
+            <p className="text-xs text-[var(--text-secondary)] font-mono-tabular break-words">
               {this.state.error.message}
             </p>
             <button
               type="button"
               onClick={() => this.setState({ error: null })}
-              className="px-4 py-2 rounded-lg bg-[#38BDF8] text-[#070B14] text-xs font-semibold"
+              className="px-4 py-2 rounded-full bg-[#7C5CFF] text-white text-xs font-semibold"
             >
               Reload Workspace
             </button>
@@ -93,20 +101,63 @@ const NAV_ITEMS: Array<{
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { id: 'home', label: 'Studio', shortLabel: 'Home', icon: Home },
   { id: 'lab', label: '3D Lab', shortLabel: '3D Lab', icon: Atom },
-  { id: 'isomers', label: 'Isomers & Library', shortLabel: 'Isomers', icon: FlaskConical },
-  { id: 'scan', label: 'AI Structure Scan', shortLabel: 'AI Scan', icon: ScanLine },
-  { id: 'toolkit', label: 'JEE Toolkit', shortLabel: 'Toolkit', icon: BookOpen },
+  { id: 'isomers', label: 'Isomers', shortLabel: 'Isomers', icon: FlaskConical },
+  { id: 'syllabus', label: 'JEE Syllabus', shortLabel: 'Syllabus', icon: GraduationCap },
+  { id: 'scan', label: 'AI Scan', shortLabel: 'Scan', icon: ScanLine },
+  { id: 'toolkit', label: 'Toolkit', shortLabel: 'Toolkit', icon: BookOpen },
 ];
 
+function readLocalStringArray(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
-  const [activeModule, setActiveModule] = useState<AppModule>('lab');
-  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [activeModule, setActiveModule] = useState<AppModule>('home');
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try {
+      const stored = localStorage.getItem(THEME_STORAGE_KEY);
+      if (stored === 'light' || stored === 'dark') return stored;
+    } catch {
+      // default dark
+    }
+    return 'dark';
+  });
+
+  // Synchronize Tailwind `.dark` class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   // Active 3D Lab molecule + Undo/Redo history stack
   const [history, setHistory] = useState<Molecule3D[]>([LACTIC_ACID_R]);
   const [historyIdx, setHistoryIdx] = useState(0);
   const activeMolecule = history[historyIdx] ?? LACTIC_ACID_R;
+
+  // Cross-module quick jump props
+  const [pendingPubChemQuery, setPendingPubChemQuery] = useState<string | null>(null);
+  const [requestedToolkitTool, setRequestedToolkitTool] = useState<ToolkitToolId | null>(null);
+
+  // Syllabus & Flashcard mastery persisted locally
+  const [masteredTopicIds, setMasteredTopicIds] = useState<string[]>(() =>
+    readLocalStringArray(MASTERED_TOPICS_KEY),
+  );
+  const [masteredFlashcardIds, setMasteredFlashcardIds] = useState<string[]>(() =>
+    readLocalStringArray(MASTERED_FLASHCARDS_KEY),
+  );
 
   // Local IndexedDB study state
   const [savedMolecules, setSavedMolecules] = useState<Molecule3D[]>([]);
@@ -144,7 +195,6 @@ export default function App() {
     autoBackupEnabled,
   };
 
-  // Boot: load local IndexedDB state & subscribe to Firebase Auth
   useEffect(() => {
     void loadLocalStudyData().then((snap) => {
       setSavedMolecules(snap.molecules);
@@ -164,7 +214,34 @@ export default function App() {
     };
   }, []);
 
-  // Debounced auto-backup to Google Drive appDataFolder whenever study data updates
+  const toggleMasteredTopic = (topicId: string) => {
+    setMasteredTopicIds((prev) => {
+      const next = prev.includes(topicId)
+        ? prev.filter((id) => id !== topicId)
+        : [...prev, topicId];
+      try {
+        localStorage.setItem(MASTERED_TOPICS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const toggleMasteredFlashcard = (cardId: string) => {
+    setMasteredFlashcardIds((prev) => {
+      const next = prev.includes(cardId)
+        ? prev.filter((id) => id !== cardId)
+        : [...prev, cardId];
+      try {
+        localStorage.setItem(MASTERED_FLASHCARDS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const scheduleDriveAutoBackup = useCallback(
     (override?: {
       molecules?: Molecule3D[];
@@ -207,7 +284,6 @@ export default function App() {
     [],
   );
 
-  // Molecule editor history handlers
   const handleChangeMolecule = (next: Molecule3D, pushHistory = true) => {
     if (!pushHistory) {
       setHistory((prev) => {
@@ -226,7 +302,6 @@ export default function App() {
     setActiveModule('lab');
   };
 
-  // IndexedDB CRUD + debounced Drive backup
   const handleSaveMolecule = async (mol: Molecule3D) => {
     await saveMoleculeLocal(mol);
     const updated = await loadLocalStudyData();
@@ -261,7 +336,6 @@ export default function App() {
     scheduleDriveAutoBackup({ quizStats: nextStats });
   };
 
-  // Google Sign-In & Cloud Backup Check on login
   const handleGoogleSignIn = async () => {
     setAuthLoading(true);
     setAuthError(null);
@@ -271,7 +345,6 @@ export default function App() {
       setHasDriveToken(Boolean(accessToken));
       setTokenExpired(false);
 
-      // Automatically check appDataFolder for an existing cloud backup
       if (accessToken) {
         try {
           const existing = await checkCloudBackup();
@@ -396,46 +469,33 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <div className="h-screen w-screen overflow-hidden flex flex-col lg:flex-row bg-[#070B14] text-[#F1F5F9]">
-        {/* Desktop Collapsible Left NavigationRail (>= 1024px) */}
-        <aside
-          aria-label="Primary navigation"
-          className={`hidden lg:flex flex-col shrink-0 bg-[#0D1322] border-r border-[#283757] transition-all duration-200 ${
-            railCollapsed ? 'w-[70px]' : 'w-[228px]'
-          }`}
-        >
-          {/* Brand Row */}
-          <div className="h-14 px-3.5 border-b border-[#283757] flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveModule('lab')}
-              className="flex items-center gap-2.5 min-w-0 text-left"
-            >
-              <div className="w-8 h-8 rounded-lg bg-[#131B2E] border border-[#38BDF8] flex items-center justify-center shrink-0">
-                <Atom className="w-4 h-4 text-[#38BDF8]" />
-              </div>
-              {!railCollapsed && (
-                <span className="font-display text-base font-bold tracking-tight text-[#F1F5F9] whitespace-nowrap">
-                  StereoLab 3D
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setRailCollapsed((v) => !v)}
-              aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="p-1 rounded-md text-[#64748B] hover:text-[#F1F5F9] hover:bg-[#19243B]"
-            >
-              {railCollapsed ? (
-                <ChevronRight className="w-4 h-4" />
-              ) : (
-                <ChevronLeft className="w-4 h-4" />
-              )}
-            </button>
-          </div>
+      <div className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        {/* Sleek iOS Floating Top Bar (Desktop >= 1024px & Compact Mobile Header) */}
+        <header className="shrink-0 h-14 lg:h-16 px-3.5 sm:px-6 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 z-30">
+          {/* Brand */}
+          <button
+            type="button"
+            onClick={() => setActiveModule('home')}
+            className="flex items-center gap-2.5 text-left shrink-0 group"
+          >
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#7C5CFF] to-[#38BDF8] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <Atom className="w-5 h-5 text-white" />
+            </div>
+            <div className="leading-tight">
+              <span className="font-display text-sm sm:text-base font-bold tracking-tight text-[var(--text-primary)] block whitespace-nowrap">
+                StereoLab 3D
+              </span>
+              <span className="hidden sm:block text-[10px] font-medium text-[var(--text-muted)]">
+                JEE Organic Studio
+              </span>
+            </div>
+          </button>
 
-          {/* Nav Links */}
-          <nav className="flex-1 p-2.5 space-y-1">
+          {/* Desktop Centered iOS Segmented Pill Navigation */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]"
+          >
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = activeModule === id;
               return (
@@ -443,160 +503,167 @@ export default function App() {
                   key={id}
                   type="button"
                   onClick={() => setActiveModule(id)}
-                  title={railCollapsed ? label : undefined}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
                     active
-                      ? 'bg-[#19243B] text-[#38BDF8] border border-[#38BDF8]/50'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#131B2E] border border-transparent'
+                      ? 'bg-[#7C5CFF] text-white shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!railCollapsed && <span className="truncate">{label}</span>}
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Bottom Cloud Sync / Account Trigger */}
-          <div className="p-2.5 border-t border-[#283757]">
+          {/* Right Controls: Dual-Theme Switcher + Account / Sync Pill */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label={theme === 'dark' ? 'Switch to iOS Daylight theme' : 'Switch to Velvet Dark theme'}
+              title={theme === 'dark' ? 'Switch to Daylight Mode' : 'Switch to Dark Lab Mode'}
+              className="w-9 h-9 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] hover:border-[#7C5CFF] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#6D4AFF]" />}
+            </button>
+
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-[#131B2E] hover:bg-[#19243B] border border-[#283757] hover:border-[#38BDF8]/60 text-left transition-colors"
+              className="h-9 px-3.5 rounded-full bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-2 transition-colors whitespace-nowrap"
             >
               <Cloud
-                className={`w-4 h-4 shrink-0 ${
+                className={`w-3.5 h-3.5 shrink-0 ${
                   tokenExpired
-                    ? 'text-[#FBBF24]'
+                    ? 'text-amber-500'
                     : user && hasDriveToken
-                      ? 'text-[#34D399]'
-                      : 'text-[#38BDF8]'
+                      ? 'text-emerald-500 dark:text-[#34D399]'
+                      : 'text-[#7C5CFF]'
                 }`}
               />
-              {!railCollapsed && (
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#F1F5F9] truncate">
-                    {user ? user.displayName || 'Google Connected' : 'Sign In & Backup'}
-                  </p>
-                  <p className="text-[11px] text-[#64748B] truncate">
-                    {tokenExpired
-                      ? 'Token expired — reconnect'
-                      : lastBackedUpAt
-                        ? 'Drive synced'
-                        : 'Local IndexedDB'}
-                  </p>
-                </div>
-              )}
+              <span className="max-w-[120px] truncate">
+                {user ? user.displayName?.split(' ')[0] || 'Synced' : 'Sign In & Sync'}
+              </span>
             </button>
           </div>
-        </aside>
-
-        {/* Mobile Compact Top Header (< 1024px) */}
-        <header className="lg:hidden shrink-0 h-12 px-3.5 bg-[#0D1322] border-b border-[#283757] flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveModule('lab')}
-            className="flex items-center gap-2"
-          >
-            <Atom className="w-4 h-4 text-[#38BDF8]" />
-            <span className="font-display text-sm font-bold text-[#F1F5F9] whitespace-nowrap">
-              StereoLab 3D
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="px-2.5 py-1.5 rounded-lg bg-[#131B2E] border border-[#283757] text-xs font-medium text-[#F1F5F9] flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Settings className="w-3.5 h-3.5 text-[#38BDF8]" />
-            <span>{user ? 'Sync' : 'Sign In'}</span>
-          </button>
         </header>
 
-        {/* Main Workspace Container */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-          {/* One-Tap Cloud Restore Prompt Banner (shown on new device / cleared browser login) */}
-          {availableRestorePrompt && (
-            <div className="shrink-0 bg-[#19243B] border-b border-[#38BDF8] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-[#F1F5F9]">
-                <CloudDownload className="w-4 h-4 text-[#38BDF8] shrink-0" />
-                <span>
-                  Found a Google Drive backup ({availableRestorePrompt.payload.molecules.length}{' '}
-                  molecules, {availableRestorePrompt.payload.scans.length} scans) from{' '}
-                  {new Date(availableRestorePrompt.modifiedTime).toLocaleDateString()}.
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="px-3 py-1 rounded-md bg-[#38BDF8] text-[#070B14] text-xs font-semibold"
-                >
-                  Review & Restore Cloud Backup
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAvailableRestorePrompt(null)}
-                  aria-label="Dismiss restore prompt"
-                  className="p-1 text-[#94A3B8] hover:text-[#F1F5F9]"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+        {/* One-Tap Cloud Restore Prompt Banner */}
+        {availableRestorePrompt && (
+          <div className="shrink-0 bg-[#7C5CFF]/12 border-b border-[#7C5CFF]/40 px-4 py-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-[var(--text-primary)]">
+              <CloudDownload className="w-4 h-4 text-[#7C5CFF] shrink-0" />
+              <span>
+                Found a Google Drive backup ({availableRestorePrompt.payload.molecules.length}{' '}
+                molecules, {availableRestorePrompt.payload.scans.length} scans) from{' '}
+                {new Date(availableRestorePrompt.modifiedTime).toLocaleDateString()}.
+              </span>
             </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="px-3.5 py-1 rounded-full bg-[#7C5CFF] text-white text-xs font-semibold"
+              >
+                Review & Restore
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvailableRestorePrompt(null)}
+                aria-label="Dismiss restore prompt"
+                className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Main Workspace Container */}
+        <main className="flex-1 min-w-0 min-h-0 overflow-hidden">
+          {activeModule === 'home' && (
+            <HomeWorkspace
+              userName={user?.displayName}
+              activeMolecule={activeMolecule}
+              savedMolecules={savedMolecules}
+              savedScans={savedScans}
+              quizStats={quizStats}
+              masteredTopicIds={masteredTopicIds}
+              masteredFlashcardIds={masteredFlashcardIds}
+              onNavigate={setActiveModule}
+              onOpenInLab={handleOpenInLab}
+              onQuickPubChemSearch={(q) => {
+                setPendingPubChemQuery(q);
+                setActiveModule('isomers');
+              }}
+              onJumpToToolkitTool={(tool) => {
+                setRequestedToolkitTool(tool);
+                setActiveModule('toolkit');
+              }}
+            />
           )}
 
-          {/* Active Module View */}
-          <div className="flex-1 min-h-0 overflow-hidden">
-            {activeModule === 'lab' && (
-              <LabWorkspace
-                molecule={activeMolecule}
-                onChangeMolecule={handleChangeMolecule}
-                onUndo={() => setHistoryIdx((i) => Math.max(0, i - 1))}
-                onRedo={() =>
-                  setHistoryIdx((i) => Math.min(history.length - 1, i + 1))
-                }
-                canUndo={historyIdx > 0}
-                canRedo={historyIdx < history.length - 1}
-                onSaveMolecule={handleSaveMolecule}
-              />
-            )}
+          {activeModule === 'lab' && (
+            <LabWorkspace
+              molecule={activeMolecule}
+              onChangeMolecule={handleChangeMolecule}
+              onUndo={() => setHistoryIdx((i) => Math.max(0, i - 1))}
+              onRedo={() => setHistoryIdx((i) => Math.min(history.length - 1, i + 1))}
+              canUndo={historyIdx > 0}
+              canRedo={historyIdx < history.length - 1}
+              onSaveMolecule={handleSaveMolecule}
+            />
+          )}
 
-            {activeModule === 'isomers' && (
-              <IsomersWorkspace
-                savedMolecules={savedMolecules}
-                savedScans={savedScans}
-                onOpenInLab={handleOpenInLab}
-                onSaveMolecule={handleSaveMolecule}
-                onDeleteMolecule={handleDeleteMolecule}
-                onDeleteScan={handleDeleteScan}
-                onOpenSettings={() => setSettingsOpen(true)}
-                lastBackedUpAt={lastBackedUpAt}
-              />
-            )}
+          {activeModule === 'isomers' && (
+            <IsomersWorkspace
+              savedMolecules={savedMolecules}
+              savedScans={savedScans}
+              onOpenInLab={handleOpenInLab}
+              onSaveMolecule={handleSaveMolecule}
+              onDeleteMolecule={handleDeleteMolecule}
+              onDeleteScan={handleDeleteScan}
+              onOpenSettings={() => setSettingsOpen(true)}
+              lastBackedUpAt={lastBackedUpAt}
+              initialPubChemQuery={pendingPubChemQuery}
+              onConsumeInitialQuery={() => setPendingPubChemQuery(null)}
+            />
+          )}
 
-            {activeModule === 'scan' && (
-              <ScannerWorkspace
-                onOpenInLab={handleOpenInLab}
-                onSaveScan={handleSaveScan}
-              />
-            )}
+          {activeModule === 'syllabus' && (
+            <SyllabusWorkspace
+              masteredTopicIds={masteredTopicIds}
+              onToggleMastered={toggleMasteredTopic}
+              onOpenInLab={handleOpenInLab}
+            />
+          )}
 
-            {activeModule === 'toolkit' && (
-              <ToolkitWorkspace
-                activeLabMolecule={activeMolecule}
-                quizStats={quizStats}
-                onUpdateQuizStats={handleUpdateQuizStats}
-                onOpenInLab={handleOpenInLab}
-              />
-            )}
-          </div>
+          {activeModule === 'scan' && (
+            <ScannerWorkspace
+              onOpenInLab={handleOpenInLab}
+              onSaveScan={handleSaveScan}
+            />
+          )}
+
+          {activeModule === 'toolkit' && (
+            <ToolkitWorkspace
+              activeLabMolecule={activeMolecule}
+              quizStats={quizStats}
+              onUpdateQuizStats={handleUpdateQuizStats}
+              onOpenInLab={handleOpenInLab}
+              masteredFlashcardIds={masteredFlashcardIds}
+              onToggleFlashcardMastered={toggleMasteredFlashcard}
+              initialTool={requestedToolkitTool}
+              onConsumeInitialTool={() => setRequestedToolkitTool(null)}
+            />
+          )}
         </main>
 
-        {/* Mobile Bottom 4-Tab Navigation Bar (< 1024px) */}
+        {/* Mobile Bottom iOS Dock (< 1024px) */}
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden shrink-0 h-14 bg-[#0D1322] border-t border-[#283757] grid grid-cols-4"
+          className="lg:hidden shrink-0 h-16 px-1.5 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] grid grid-cols-6 items-center"
         >
           {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
             const active = activeModule === id;
@@ -605,12 +672,14 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => setActiveModule(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-                  active ? 'text-[#38BDF8]' : 'text-[#94A3B8]'
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-semibold transition-colors ${
+                  active
+                    ? 'text-[#6D4AFF] dark:text-[#A78BFA] bg-[#7C5CFF]/12'
+                    : 'text-[var(--text-secondary)]'
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                <span>{shortLabel}</span>
+                <span className="truncate max-w-full">{shortLabel}</span>
               </button>
             );
           })}

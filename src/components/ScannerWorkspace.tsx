@@ -3,7 +3,9 @@ import {
   ArrowUpRight,
   Camera,
   CameraOff,
+  GitBranch,
   Loader2,
+  RefreshCw,
   Save,
   ScanLine,
   Upload,
@@ -49,6 +51,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -69,14 +72,16 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
     return () => stopCamera();
   }, []);
 
-  const startCamera = async () => {
+  const startCamera = async (modeOverride?: 'environment' | 'user') => {
+    const mode = modeOverride ?? facingMode;
     setCameraError(null);
+    stopCamera();
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('Live camera capture is not supported in this browser.');
       }
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+        video: { facingMode: { ideal: mode }, width: { ideal: 1280 } },
         audio: false,
       });
       streamRef.current = stream;
@@ -93,6 +98,14 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           ? err.message
           : 'Camera permission was denied. You can upload a structure photo instead.',
       );
+    }
+  };
+
+  const handleFlipCamera = () => {
+    const next = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(next);
+    if (cameraActive) {
+      void startCamera(next);
     }
   };
 
@@ -143,6 +156,9 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         hybridizationSummary: String(data.hybridizationSummary || ''),
         stereochemistrySummary: String(data.stereochemistrySummary || ''),
         propertiesSummary: String(data.propertiesSummary || ''),
+        possibleIsomers: Array.isArray(data.possibleIsomers)
+          ? data.possibleIsomers
+          : [],
         reactionPathways: Array.isArray(data.reactionPathways)
           ? data.reactionPathways
           : [],
@@ -218,13 +234,13 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#070B14] overflow-y-auto">
-      <div className="shrink-0 bg-[#0D1322] border-b border-[#283757] px-4 py-3">
-        <h1 className="font-display text-lg font-semibold text-[#F1F5F9]">
+    <div className="flex flex-col h-full min-h-0 bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-y-auto">
+      <div className="shrink-0 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 py-3.5">
+        <h1 className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
           AI Vision Chemical Structure Scanner
         </h1>
-        <p className="text-xs text-[#94A3B8]">
-          Capture or upload textbook diagrams, handwritten bond-line formulas, Fischer/wedge-dash sketches, or ball-and-stick photos to reconstruct interactive 3D models & JEE pathways.
+        <p className="text-xs text-[var(--text-secondary)]">
+          Snap a photo or upload textbook diagrams, handwritten bond-line formulas, or Fischer/wedge-dash sketches to get complete IUPAC details, 3D geometry, isomers & JEE reaction mechanisms.
         </p>
       </div>
 
@@ -232,34 +248,55 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         {/* Capture / Upload Controls */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Live Camera Panel */}
-          <div className="bg-[#131B2E] border border-[#283757] rounded-xl p-4 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-semibold text-[#F1F5F9] flex items-center gap-2">
-                <Camera className="w-4 h-4 text-[#38BDF8]" />
+          <div className="ios-card p-5 flex flex-col justify-between gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Camera className="w-4 h-4 text-[#7C5CFF]" />
                 <span>Live Camera Viewfinder</span>
               </h2>
-              {cameraActive ? (
-                <button
-                  type="button"
-                  onClick={stopCamera}
-                  className="px-2.5 py-1 rounded-lg bg-[#0D1322] border border-[#283757] text-xs text-[#FB7185] flex items-center gap-1"
-                >
-                  <CameraOff className="w-3.5 h-3.5" />
-                  <span>Stop</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void startCamera()}
-                  className="px-3 py-1.5 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>Enable Camera</span>
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {cameraActive && (
+                  <button
+                    type="button"
+                    onClick={handleFlipCamera}
+                    title="Switch front/rear camera"
+                    className="px-2.5 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-1"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Flip</span>
+                  </button>
+                )}
+                {cameraActive ? (
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="px-3 py-1.5 rounded-full bg-rose-500/12 border border-rose-500/40 text-xs font-semibold text-rose-500 dark:text-[#FB7185] flex items-center gap-1"
+                  >
+                    <CameraOff className="w-3.5 h-3.5" />
+                    <span>Stop</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void startCamera()}
+                    className="px-4 py-1.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Enable Camera</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="relative rounded-lg bg-[#070B14] border border-[#283757] aspect-video flex items-center justify-center overflow-hidden">
+            <div className="relative rounded-[20px] bg-[#070B14] border border-[var(--border-hairline)] aspect-video flex items-center justify-center overflow-hidden">
+              {/* Crisp viewfinder corner reticles */}
+              <div className="pointer-events-none absolute inset-4">
+                <div className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-[#7C5CFF]/70 rounded-tl-lg" />
+                <div className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-[#7C5CFF]/70 rounded-tr-lg" />
+                <div className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-[#7C5CFF]/70 rounded-bl-lg" />
+                <div className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#7C5CFF]/70 rounded-br-lg" />
+              </div>
+
               {cameraActive ? (
                 <>
                   <video
@@ -272,7 +309,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCaptureFrame()}
-                      className="px-4 py-2 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center gap-1.5"
+                      className="px-5 py-2.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-2 shadow-lg"
                     >
                       <ScanLine className="w-4 h-4" />
                       <span>Capture & Reconstruct 3D</span>
@@ -281,16 +318,16 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 </>
               ) : (
                 <div className="text-center p-6 space-y-2">
-                  <ScanLine className="w-8 h-8 text-[#283757] mx-auto" />
-                  <p className="text-xs text-[#94A3B8]">
-                    Point your webcam or rear camera at a notebook sketch or textbook structure.
+                  <ScanLine className="w-8 h-8 text-[#7C5CFF]/70 mx-auto" />
+                  <p className="text-xs text-[#A6B1CC] max-w-xs">
+                    Frame a handwritten bond-line structure, Fischer projection, or textbook reaction diagram.
                   </p>
                 </div>
               )}
             </div>
 
             {cameraError && (
-              <p className="text-xs text-[#FB7185] bg-[#FB7185]/10 border border-[#FB7185]/40 rounded-lg p-2.5">
+              <p className="text-xs text-rose-500 dark:text-[#FB7185] bg-rose-500/10 border border-rose-500/40 rounded-2xl p-3">
                 {cameraError}
               </p>
             )}
@@ -306,7 +343,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               const file = e.dataTransfer.files?.[0];
               if (file) void handleFileSelected(file);
             }}
-            className="bg-[#131B2E] border border-dashed border-[#38BDF8]/50 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3 min-h-[240px]"
+            className="ios-card border-dashed border-2 border-[#7C5CFF]/40 p-6 flex flex-col items-center justify-center text-center gap-3.5 min-h-[250px]"
           >
             <input
               ref={fileInputRef}
@@ -325,18 +362,20 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 src={previewUrl}
                 alt="Uploaded chemical structure preview"
                 referrerPolicy="no-referrer"
-                className="max-h-44 rounded-lg border border-[#283757] object-contain"
+                className="max-h-44 rounded-2xl border border-[var(--border-hairline)] object-contain"
               />
             ) : (
-              <Upload className="w-8 h-8 text-[#38BDF8]" />
+              <div className="w-12 h-12 rounded-2xl bg-[#7C5CFF]/15 flex items-center justify-center">
+                <Upload className="w-6 h-6 text-[#7C5CFF]" />
+              </div>
             )}
 
             <div className="space-y-1">
-              <p className="font-display text-sm font-semibold text-[#F1F5F9]">
+              <p className="font-display text-base font-bold text-[var(--text-primary)]">
                 Upload or Drop Structure Photo
               </p>
-              <p className="text-xs text-[#94A3B8] max-w-sm">
-                Supports handwritten bond-line formulas, Fischer projections, wedge-dash sketches, and textbook figures. Automatically optimized to 1024px JPEG.
+              <p className="text-xs text-[var(--text-secondary)] max-w-sm">
+                Supports handwritten bond-line formulas, wedge-dash sketches, Newman diagrams & textbook figures. Automatically optimized to 1024px JPEG.
               </p>
             </div>
 
@@ -344,7 +383,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={scanning}
-              className="px-4 py-2 rounded-lg bg-[#19243B] hover:bg-[#38BDF8]/20 border border-[#38BDF8] text-xs font-semibold text-[#38BDF8] flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2.5 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 shadow-sm"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Choose Image File</span>
@@ -354,27 +393,28 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
 
         {/* Scanning Loading / Error */}
         {scanning && (
-          <div className="p-6 rounded-xl bg-[#131B2E] border border-[#38BDF8]/50 flex items-center justify-center gap-3 text-sm text-[#38BDF8]">
+          <div className="ios-card p-6 border-[#7C5CFF]/50 flex items-center justify-center gap-3 text-sm font-medium text-[#6D4AFF] dark:text-[#A78BFA]">
             <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Reconstructing 3D molecular geometry & JEE reaction pathways...</span>
+            <span>Reconstructing 3D geometry, isomers & JEE reaction mechanisms...</span>
           </div>
         )}
 
         {scanError && (
-          <div className="p-4 rounded-xl bg-[#FB7185]/10 border border-[#FB7185]/40 text-xs text-[#FB7185]">
+          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185]">
             {scanError}
           </div>
         )}
 
         {/* Structured AI Interpretation Output */}
         {scanResult && reconstructedMol && (
-          <div className="space-y-5">
+          <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               {/* Reconstructed Interactive 3D Viewport */}
-              <div className="lg:col-span-6 rounded-xl overflow-hidden border border-[#283757] bg-[#070B14] min-h-[340px]">
+              <div className="lg:col-span-6 rounded-[24px] overflow-hidden border border-[var(--border-hairline)] bg-[#070B14] min-h-[360px] shadow-md">
                 <MolecularViewport3D
                   molecule={reconstructedMol}
                   showOrbitals
+                  showHybridPlanes
                   showChiral
                   showHydrogens
                   testId="scanner-3d-viewport"
@@ -382,47 +422,55 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               </div>
 
               {/* Identification & Chemical Properties */}
-              <div className="lg:col-span-6 bg-[#131B2E] border border-[#283757] rounded-xl p-5 flex flex-col justify-between gap-4">
+              <div className="lg:col-span-6 ios-card p-5 flex flex-col justify-between gap-4">
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h2 className="font-display text-xl font-semibold text-[#F1F5F9]">
+                      <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
                         {scanResult.iupacName}
                       </h2>
-                      <p className="text-xs text-[#94A3B8] mt-0.5">{scanResult.commonName}</p>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        {scanResult.commonName}
+                      </p>
                     </div>
-                    <span className="font-mono-tabular text-sm font-bold text-[#38BDF8]">
+                    <span className="font-mono-tabular text-sm font-bold text-[#6D4AFF] dark:text-[#A78BFA]">
                       {scanResult.formula}
                     </span>
                   </div>
 
                   <div className="space-y-2.5 text-xs">
-                    <div className="p-3 rounded-lg bg-[#0D1322] border border-[#283757]">
-                      <p className="font-semibold text-[#38BDF8]">Hybridization & Geometry</p>
-                      <p className="text-[#94A3B8] mt-1 leading-relaxed">
+                    <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="font-bold text-sky-600 dark:text-[#38BDF8]">
+                        Hybridization & Molecular Planes
+                      </p>
+                      <p className="text-[var(--text-secondary)] mt-1 leading-relaxed">
                         {scanResult.hybridizationSummary}
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-[#0D1322] border border-[#283757]">
-                      <p className="font-semibold text-[#FBBF24]">Stereochemistry</p>
-                      <p className="text-[#94A3B8] mt-1 leading-relaxed">
+                    <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="font-bold text-amber-600 dark:text-[#FBBF24]">
+                        Stereochemistry (R/S, E/Z & Optical Activity)
+                      </p>
+                      <p className="text-[var(--text-secondary)] mt-1 leading-relaxed">
                         {scanResult.stereochemistrySummary}
                       </p>
                     </div>
-                    <div className="p-3 rounded-lg bg-[#0D1322] border border-[#283757]">
-                      <p className="font-semibold text-[#34D399]">Physical & Chemical Properties</p>
-                      <p className="text-[#94A3B8] mt-1 leading-relaxed">
+                    <div className="p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                      <p className="font-bold text-emerald-600 dark:text-[#34D399]">
+                        Physical & Chemical Properties
+                      </p>
+                      <p className="text-[var(--text-secondary)] mt-1 leading-relaxed">
                         {scanResult.propertiesSummary}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#283757]">
+                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--border-hairline)]">
                   <button
                     type="button"
                     onClick={() => onOpenInLab(reconstructedMol)}
-                    className="flex-1 py-2.5 px-3 rounded-lg bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#070B14] text-xs font-semibold flex items-center justify-center gap-1.5"
+                    className="flex-1 py-2.5 px-4 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm"
                   >
                     <span>Open 3D Model in Lab</span>
                     <ArrowUpRight className="w-4 h-4" />
@@ -430,7 +478,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleSaveScan()}
-                    className="py-2.5 px-4 rounded-lg bg-[#0D1322] hover:bg-[#19243B] border border-[#283757] text-xs font-medium text-[#F1F5F9] flex items-center gap-1.5"
+                    className="py-2.5 px-4 rounded-full bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{savedNotice ?? 'Save Scan'}</span>
@@ -439,26 +487,50 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               </div>
             </div>
 
+            {/* Possible Isomers & Stereoisomers */}
+            {scanResult.possibleIsomers && scanResult.possibleIsomers.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <GitBranch className="w-4 h-4 text-[#7C5CFF]" />
+                  <span>Possible Structural & Stereoisomers</span>
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  {scanResult.possibleIsomers.map((iso, idx) => (
+                    <div key={idx} className="ios-card p-4 space-y-1.5">
+                      <p className="font-display text-sm font-bold text-[var(--text-primary)]">
+                        {iso.name}
+                      </p>
+                      <p className="text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA]">
+                        {iso.type}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        {iso.note}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* JEE Organic Reaction Pathways */}
             {scanResult.reactionPathways.length > 0 && (
               <div className="space-y-3">
-                <h3 className="font-display text-base font-semibold text-[#F1F5F9]">
-                  JEE Organic Reaction Pathways
+                <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                  JEE Organic Reaction Pathways & Mechanism Reasons
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {scanResult.reactionPathways.map((rxn, idx) => (
-                    <div
-                      key={idx}
-                      className="p-4 rounded-xl bg-[#131B2E] border border-[#283757] space-y-1.5"
-                    >
-                      <h4 className="font-display text-sm font-semibold text-[#38BDF8]">
+                    <div key={idx} className="ios-card p-4 space-y-1.5">
+                      <h4 className="font-display text-sm font-bold text-[#6D4AFF] dark:text-[#A78BFA]">
                         {rxn.name}
                       </h4>
-                      <p className="text-xs text-[#F1F5F9] font-mono-tabular">
+                      <p className="text-xs text-[var(--text-primary)] font-mono-tabular">
                         Reagents: {rxn.reagents}
                       </p>
-                      <p className="text-xs text-[#34D399]">Product: {rxn.product}</p>
-                      <p className="text-xs text-[#94A3B8] leading-relaxed">
+                      <p className="text-xs font-semibold text-emerald-600 dark:text-[#34D399]">
+                        Product: {rxn.product}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                         {rxn.mechanismNote}
                       </p>
                     </div>
