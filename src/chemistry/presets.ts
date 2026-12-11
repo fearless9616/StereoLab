@@ -973,6 +973,7 @@ export const ISOMER_FAMILIES: IsomerFamily[] = [
 ];
 
 export const ALL_PRESET_MAP: Record<string, Molecule3D> = Object.fromEntries([
+  [METHANE_CORE.id, METHANE_CORE],
   ...STARTER_PRESETS.map((m) => [m.id, m]),
   ...ISOMER_FAMILIES.flatMap((f) => f.isomers.map((i) => [i.molecule.id, i.molecule])),
 ]);

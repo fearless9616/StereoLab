@@ -179,32 +179,34 @@ export const SyllabusWorkspace: React.FC<SyllabusWorkspaceProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 max-w-full">
           {/* Primary View Switch: Syllabus & Mechanisms vs Chapterwise JEE Quiz */}
-          <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+          <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] overflow-x-auto no-scrollbar max-w-full">
             <button
               type="button"
               onClick={() => setViewMode('syllabus')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 viewMode === 'syllabus'
                   ? 'bg-[#7C5CFF] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Syllabus & Mechanisms (14)</span>
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Syllabus (14)</span>
+              <span className="hidden sm:inline">Syllabus & Mechanisms (14)</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('quiz')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 viewMode === 'quiz'
                   ? 'bg-[#7C5CFF] text-white shadow-xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Trophy className="w-3.5 h-3.5" />
-              <span>Chapterwise JEE Quiz ({JEE_ORGANIC_QUIZ_CHAPTERS.length} Ch)</span>
+              <Trophy className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">JEE Quiz ({JEE_ORGANIC_QUIZ_CHAPTERS.length} Ch)</span>
+              <span className="hidden sm:inline">Chapterwise JEE Quiz ({JEE_ORGANIC_QUIZ_CHAPTERS.length} Ch)</span>
             </button>
           </div>
 

@@ -326,7 +326,7 @@ export const InorganicWorkspace: React.FC<InorganicWorkspaceProps> = ({
         {/* Sub-Navigation Segmented Bar */}
         <nav
           aria-label="Inorganic studio sections"
-          className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
         >
           {SUB_TABS.map(({ id, label, icon: Icon }) => {
             const active = subTab === id;

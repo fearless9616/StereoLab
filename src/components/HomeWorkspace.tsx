@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Atom,
   BookOpen,
+  Camera,
   Compass,
   FlaskConical,
   Layers,
@@ -41,6 +42,7 @@ interface HomeWorkspaceProps {
   onJumpToToolkitTool: (tool: 'mo' | 'chair' | 'newman' | 'flashcards' | 'quiz') => void;
   onJumpToInorganicQuiz: () => void;
   onJumpToOrganicQuiz: () => void;
+  onLaunchArDesk: (mol: Molecule3D) => void;
 }
 
 const SPOTLIGHT_PRESETS = [
@@ -65,6 +67,7 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
   onJumpToToolkitTool,
   onJumpToInorganicQuiz,
   onJumpToOrganicQuiz,
+  onLaunchArDesk,
 }) => {
   const [quickQuery, setQuickQuery] = useState('');
   const [spotlightMol, setSpotlightMol] = useState<Molecule3D>(activeMolecule);
@@ -211,10 +214,10 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-0.5">
                 <p className="font-display text-base font-bold text-[#291711] dark:text-[#F8FAFC]">
-                  3D Puzzle & Planes Lab
+                  3D Molecular & Bond-Line Lab
                 </p>
                 <p className="text-xs text-[#6B473C] dark:text-[#D8B4A6]">
-                  33 puzzle pieces · sp³/sp²/sp & E/Z flip
+                  Bond-Line 3D · Quantum Orbitals · Condensed Chart
                 </p>
               </div>
               <div className="w-10 h-10 rounded-full bg-[#291711] dark:bg-amber-500 text-white dark:text-[#090A14] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -324,8 +327,8 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
               />
             </div>
 
-            <div className="px-4 py-3 border-t border-white/10 flex flex-wrap items-center gap-1.5 bg-[#090A14]/65">
-              <span className="text-[11px] text-[#A6B1CC] mr-1">Switch 3D demo:</span>
+            <div className="px-4 py-3 border-t border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-[#090A14]/85">
+              <span className="text-[11px] text-[#A6B1CC] mr-1 whitespace-nowrap shrink-0">Demo:</span>
               {SPOTLIGHT_PRESETS.map((item) => {
                 const active = spotlightMol.id === item.mol.id;
                 return (
@@ -333,7 +336,7 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => setSpotlightMol(item.mol)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#7C5CFF] text-white'
                         : 'bg-white/8 text-[#CBD5E1] hover:bg-white/15'
@@ -408,6 +411,27 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
               <div className="space-y-2.5">
                 <button
                   type="button"
+                  onClick={() => onLaunchArDesk(spotlightMol)}
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-sky-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+                      <Camera className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
+                        AR Desk 3D &amp; Hybrid Orbital Projector
+                      </p>
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                        Project 3D molecules &amp; sp³/sp²/sp orbitals onto your real desk
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={onJumpToOrganicQuiz}
                   className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-violet-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
                 >
@@ -416,11 +440,11 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                       <Trophy className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
-                        Organic Chapterwise JEE Quiz (13 Ch · PDF Bank)
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
+                        Organic Chapterwise JEE Quiz (13 Chapters)
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                        Chapterwise & Selected Chapters · Mains/Adv, Trick & Exception tags + Concept Pellets
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                        Mains/Adv, Trick & Exception tags with Concept Pellets
                       </p>
                     </div>
                   </div>
@@ -437,11 +461,11 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                       <Trophy className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
-                        Inorganic Chapterwise JEE Quiz (11 Ch · PDF Bank)
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
+                        Inorganic Chapterwise JEE Quiz (11 Chapters)
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                        Arjuna XI & Lakshya XII · Selected Chapters, +4/+1/−2 CBT & Concept Pellets
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                        Selected Chapters, +4/+1/−2 CBT & Concept Pellets
                       </p>
                     </div>
                   </div>
@@ -451,18 +475,18 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('inorganic')}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-rose-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-rose-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-600 dark:text-[#FB7185] flex items-center justify-center shrink-0">
                       <Layers className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
-                        JEE Inorganic Master Studio (118 Elements & Exceptions)
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
+                        JEE Inorganic Master Studio (118 Elements)
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                        Periodic heatmaps, 11 chapters, 24 exceptions, CFT, VSEPR & Salt Lab
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                        Periodic heatmaps, 24 exceptions, CFT, VSEPR & Salt Lab
                       </p>
                     </div>
                   </div>
@@ -472,18 +496,18 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onJumpToToolkitTool('mo')}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-cyan-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-cyan-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-[#38BDF8] flex items-center justify-center shrink-0">
                       <Atom className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
                         MO Energy Diagram & 3D Lobe Phase Lab
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                        Interactive σ/π/π* bonding & nodal planes in alkenes & alkynes
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                        Interactive σ/π/π* bonding & nodal planes in alkenes
                       </p>
                     </div>
                   </div>
@@ -493,17 +517,17 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('scan')}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF]/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF]/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-[#7C5CFF]/15 text-[#6D4AFF] dark:text-[#A78BFA] flex items-center justify-center shrink-0">
                       <ScanLine className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
                         AI Camera Structure Scanner
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
                         Snap notebook sketches for 3D model & isomers
                       </p>
                     </div>
@@ -514,18 +538,18 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onJumpToToolkitTool('chair')}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-sky-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-sky-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-[#38BDF8] flex items-center justify-center shrink-0">
                       <Compass className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
                         Cyclohexane Chair-Flip & Newman Lab
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                        Animated chair flip, axial/equatorial toggle & kJ/mol curves
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                        Animated chair flip, axial/equatorial & energy curves
                       </p>
                     </div>
                   </div>
@@ -535,17 +559,17 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onJumpToToolkitTool('flashcards')}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-emerald-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-emerald-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-[#34D399] flex items-center justify-center shrink-0">
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
                         JEE Reagent Flashcards ({REAGENT_FLASHCARDS.length})
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
                         Lindlar, Birch, BH₃, OsO₄, SOCl₂, DIBAL-H & more
                       </p>
                     </div>
@@ -556,17 +580,17 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('isomers')}
-                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-amber-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-amber-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-[#FBBF24] flex items-center justify-center shrink-0">
                       <FlaskConical className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)] leading-snug">
                         Isomers & Online PubChem Library
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
                         6 JEE families + live PubChem conformers & stereomers
                       </p>
                     </div>

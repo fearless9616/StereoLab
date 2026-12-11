@@ -578,14 +578,14 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                   setMistakesOnlyIds(null);
                   setCurrentIndex(0);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   selectionMode === 'chapterwise'
                     ? accentBtnClass
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5" />
-                Chapterwise Quiz
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Chapterwise Quiz</span>
               </button>
               <button
                 type="button"
@@ -597,20 +597,20 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                   setMistakesOnlyIds(null);
                   setCurrentIndex(0);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   selectionMode === 'selected'
                     ? accentBtnClass
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Layers className="w-3.5 h-3.5" />
-                Selected Chapters ({selectedChapterIds.length})
+                <Layers className="w-3.5 h-3.5 shrink-0" />
+                <span>Selected ({selectedChapterIds.length})</span>
               </button>
             </div>
 
             {/* Session Mode Switcher: Practice vs Timed Exam */}
             <div
-              className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] p-0.5"
+              className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] p-0.5 shrink-0"
               role="tablist"
               aria-label="Session mode"
             >
@@ -619,7 +619,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                 role="tab"
                 aria-selected={sessionMode === 'practice'}
                 onClick={() => resetSession('practice')}
-                className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   sessionMode === 'practice'
                     ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -632,13 +632,13 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                 role="tab"
                 aria-selected={sessionMode === 'exam'}
                 onClick={() => resetSession('exam')}
-                className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer flex items-center gap-1 ${
+                className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 ${
                   sessionMode === 'exam'
                     ? 'bg-amber-500 text-black'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Clock className="w-3 h-3" /> Timed Exam
+                <Clock className="w-3 h-3 shrink-0" /> <span>Timed Exam</span>
               </button>
             </div>
           </div>
@@ -657,7 +657,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -665,7 +665,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                   setMistakesOnlyIds(null);
                   setCurrentIndex(0);
                 }}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                   activeChapterId === 'all' && !mistakesOnlyIds
                     ? accentBtnClass
                     : 'border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -685,7 +685,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                       setMistakesOnlyIds(null);
                       setCurrentIndex(0);
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer whitespace-nowrap shrink-0 ${
                       active
                         ? accentBtnClass
                         : 'border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -832,10 +832,10 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
         )}
 
         {/* LEVEL + CONCEPT TAG + FORMAT FILTER BAR */}
-        <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2.5">
           {/* Level Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)] whitespace-nowrap shrink-0">
               Level
             </span>
             {(['All', 'JEE Mains', 'JEE Adv'] as const).map((lvl) => (
@@ -847,7 +847,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                   setMistakesOnlyIds(null);
                   setCurrentIndex(0);
                 }}
-                className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                   levelFilter === lvl
                     ? lvl === 'JEE Adv'
                       ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
@@ -863,8 +863,8 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
           </div>
 
           {/* Concept Tag Filter */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)] whitespace-nowrap shrink-0">
               Tag
             </span>
             <button
@@ -874,7 +874,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                 setMistakesOnlyIds(null);
                 setCurrentIndex(0);
               }}
-              className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                 tagFilter === 'All'
                   ? accentBtnClass
                   : 'border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -891,7 +891,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                   setMistakesOnlyIds(null);
                   setCurrentIndex(0);
                 }}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer whitespace-nowrap shrink-0 ${
                   tagFilter === tag
                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-semibold'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -903,7 +903,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
           </div>
 
           {/* Format / Saved Filter */}
-          <div className="flex items-center gap-1.5 ml-auto">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar lg:ml-auto">
             {(
               [
                 { id: 'all', label: 'All Types' },
@@ -921,7 +921,7 @@ export const JeeChapterQuizStudio: React.FC<JeeChapterQuizStudioProps> = ({
                   setMistakesOnlyIds(null);
                   setCurrentIndex(0);
                 }}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition cursor-pointer whitespace-nowrap shrink-0 ${
                   formatFilter === f.id
                     ? accentBtnClass
                     : 'border-[var(--border-hairline)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
