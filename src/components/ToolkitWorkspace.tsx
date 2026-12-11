@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowRight,
   ArrowUpRight,
+  Atom,
   BookOpen,
   Calculator,
   CheckCircle2,
@@ -43,8 +44,10 @@ import { REAGENT_FLASHCARDS } from '../data/jeeSyllabus';
 import { ALL_PRESET_MAP } from '../chemistry/presets';
 import { MolecularViewport3D } from './MolecularViewport3D';
 import { CyclohexaneChairWidget } from './CyclohexaneChairWidget';
+import { MolecularOrbitalVisualizer } from './MolecularOrbitalVisualizer';
 
 export type ToolkitToolId =
+  | 'mo'
   | 'chair'
   | 'newman'
   | 'quiz'
@@ -71,6 +74,7 @@ const TOOLS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { id: 'mo', label: 'MO Orbitals (σ/π)', icon: Atom },
   { id: 'chair', label: 'Chair Flip (C₆H₁₂)', icon: Hexagon },
   { id: 'newman', label: 'Newman & Energy', icon: Activity },
   { id: 'quiz', label: '3D Stereo Quiz', icon: Trophy },
@@ -92,7 +96,7 @@ export const ToolkitWorkspace: React.FC<ToolkitWorkspaceProps> = ({
   initialTool,
   onConsumeInitialTool,
 }) => {
-  const [activeTool, setActiveTool] = useState<ToolkitToolId>('chair');
+  const [activeTool, setActiveTool] = useState<ToolkitToolId>('mo');
 
   useEffect(() => {
     if (initialTool) {
@@ -361,6 +365,9 @@ export const ToolkitWorkspace: React.FC<ToolkitWorkspaceProps> = ({
 
       {/* Tool Body */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        {/* ==================== MO ENERGY DIAGRAM & 3D LOBE PHASE VISUALIZER ==================== */}
+        {activeTool === 'mo' && <MolecularOrbitalVisualizer />}
+
         {/* ==================== CYCLOHEXANE CHAIR-FLIP & AXIAL/EQUATORIAL LAB ==================== */}
         {activeTool === 'chair' && <CyclohexaneChairWidget />}
 

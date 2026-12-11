@@ -1,7 +1,7 @@
 export type Hybridization = 'SP3' | 'SP2' | 'SP' | 'NONE';
 export type BondStereo = 'NONE' | 'WEDGE' | 'DASH';
 export type ViewPlanePreset = 'FREE' | 'XY' | 'XZ' | 'YZ';
-export type AppModule = 'home' | 'lab' | 'isomers' | 'syllabus' | 'scan' | 'toolkit';
+export type AppModule = 'home' | 'lab' | 'isomers' | 'syllabus' | 'inorganic' | 'scan' | 'toolkit';
 export type ThemeMode = 'dark' | 'light';
 
 export interface Atom3D {

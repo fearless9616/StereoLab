@@ -38,7 +38,7 @@ interface HomeWorkspaceProps {
   onNavigate: (module: AppModule) => void;
   onOpenInLab: (mol: Molecule3D) => void;
   onQuickPubChemSearch: (query: string) => void;
-  onJumpToToolkitTool: (tool: 'chair' | 'newman' | 'flashcards' | 'quiz') => void;
+  onJumpToToolkitTool: (tool: 'mo' | 'chair' | 'newman' | 'flashcards' | 'quiz') => void;
 }
 
 const SPOTLIGHT_PRESETS = [
@@ -121,13 +121,13 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
         <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#6D4AFF] dark:text-[#A78BFA]">
-              StereoLab 3D · Organic Chemistry Studio
+              StereoLab 3D · Organic & Inorganic JEE Studio
             </p>
             <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)]">
               {greeting}, {userName ? userName.split(' ')[0] : 'Scholar'}
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              Build 3D compounds with 33 puzzle pieces, inspect sp³/sp²/sp planes & E/Z geometry, or master all 14 JEE Advanced chapters.
+              Build 3D compounds with 33 puzzle pieces, inspect sp³/sp²/sp planes & E/Z geometry, or master all JEE Organic & Inorganic chapters, trends, and exceptions.
             </p>
           </div>
 
@@ -402,6 +402,48 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 Quick Studio Tools
               </h2>
               <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('inorganic')}
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-rose-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-600 dark:text-[#FB7185] flex items-center justify-center shrink-0">
+                      <Layers className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                        JEE Inorganic Master Studio (118 Elements & Exceptions)
+                      </p>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        Periodic heatmaps, 11 chapters, 24 exceptions, CFT, VSEPR & Salt Lab
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onJumpToToolkitTool('mo')}
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-cyan-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+                      <Atom className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                        MO Energy Diagram & 3D Lobe Phase Lab
+                      </p>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        Interactive σ/π/π* bonding & nodal planes in alkenes & alkynes
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                </button>
+
                 <button
                   type="button"
                   onClick={() => onNavigate('scan')}

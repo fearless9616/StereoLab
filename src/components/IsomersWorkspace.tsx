@@ -25,6 +25,7 @@ import {
   fetchPubChemCompound,
   PUBCHEM_SUGGESTIONS,
 } from '../services/pubchem';
+import { postJsonApi } from '../services/api';
 import { MolecularViewport3D } from './MolecularViewport3D';
 
 interface IsomersWorkspaceProps {
@@ -153,19 +154,15 @@ export const IsomersWorkspace: React.FC<IsomersWorkspaceProps> = ({
     setAiIsomersLoading(true);
     setAiIsomersError(null);
     try {
-      const res = await fetch('/api/gemini/generate-isomers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postJsonApi<{ isomers?: any[] }>(
+        '/api/gemini/generate-isomers',
+        {
           formula: sourceMol.formula,
           iupacName: sourceMol.iupacName,
           commonName: sourceMol.commonName,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Isomer generation failed (${res.status})`);
-      }
+        },
+        'Isomer generation',
+      );
       const list = Array.isArray(data.isomers) ? data.isomers : [];
       const built: GeneratedIsomer[] = list.map((item: any, idx: number) => {
         const rawAtoms = (item.atoms || []).map((a: any, i: number) => ({

@@ -4,12 +4,13 @@ import type { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const MODEL_NAME = 'gemini-4-hydrogen';
+const PRIMARY_MODEL = 'gemini-4-hydrogen';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -28,21 +29,145 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+function isTransientGeminiError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  return /\b(503|502|504|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|ETIMEDOUT|ECONNRESET|fetch failed/i.test(
+    msg,
+  );
+}
+
+function extractReadableErrorMessage(error: unknown): { status: number; message: string } {
+  const raw = error instanceof Error ? error.message : String(error ?? 'Unexpected error calling Gemini API.');
+  let readable = raw;
+  let code = 500;
+
+  // Unwrap nested JSON error messages thrown by @google/genai
+  const jsonStart = raw.indexOf('{');
+  if (jsonStart !== -1) {
+    try {
+      const parsed = JSON.parse(raw.slice(jsonStart));
+      const inner = parsed?.error ?? parsed;
+      if (typeof inner?.message === 'string' && inner.message.trim()) {
+        readable = inner.message.trim();
+      }
+      if (typeof inner?.code === 'number') {
+        code = inner.code;
+      }
+    } catch {
+      // keep raw string
+    }
+  }
+
+  if (/GEMINI_API_KEY|API_KEY_INVALID|PERMISSION_DENIED/i.test(raw)) {
+    return {
+      status: 400,
+      message: 'Gemini API key is missing or invalid. Please check your Settings > Secrets panel.',
+    };
+  }
+  if (code === 429 || /RESOURCE_EXHAUSTED|quota/i.test(raw)) {
+    return {
+      status: 429,
+      message: 'Gemini API rate limit reached. Please wait a few seconds and try again.',
+    };
+  }
+  if (code === 503 || /UNAVAILABLE|high demand|overloaded/i.test(raw)) {
+    return {
+      status: 503,
+      message: 'AI vision service is experiencing a brief demand spike. Please tap Retry in a moment.',
+    };
+  }
+  return {
+    status: code >= 400 && code < 600 ? code : 500,
+    message: readable,
+  };
+}
+
+function stripJsonFences(text: string): string {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+function parseModelJson<T>(rawText: string | undefined, expected: 'object' | 'array'): T {
+  const cleaned = stripJsonFences(rawText ?? '');
+  if (!cleaned) {
+    throw new Error('The AI model returned an empty response. Please try again.');
+  }
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    // Attempt to locate outermost JSON object/array if model added extra prose
+    const openChar = expected === 'array' ? '[' : '{';
+    const closeChar = expected === 'array' ? ']' : '}';
+    const start = cleaned.indexOf(openChar);
+    const end = cleaned.lastIndexOf(closeChar);
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1)) as T;
+    }
+    throw new Error('The AI model returned malformed JSON. Please retry the scan.');
+  }
+}
+
+async function generateContentWithRetry(
+  ai: GoogleGenAI,
+  params: {
+    contents: any;
+    config?: Record<string, any>;
+    useLowThinking?: boolean;
+  },
+) {
+  const primaryConfig = {
+    ...(params.config ?? {}),
+    ...(params.useLowThinking
+      ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+      : {}),
+  };
+
+  let lastError: unknown = null;
+  const delaysMs = [0, 700, 1500];
+
+  for (let attempt = 0; attempt < delaysMs.length; attempt++) {
+    if (delaysMs[attempt] > 0) {
+      await new Promise((r) => setTimeout(r, delaysMs[attempt]));
+    }
+    try {
+      return await ai.models.generateContent({
+        model: PRIMARY_MODEL,
+        contents: params.contents,
+        config: primaryConfig,
+      });
+    } catch (err) {
+      lastError = err;
+      if (!isTransientGeminiError(err)) {
+        throw err;
+      }
+      console.warn(
+        `[StereoLab API] ${PRIMARY_MODEL} attempt ${attempt + 1} transient error, retrying...`,
+      );
+    }
+  }
+
+  // Fallback to fast free-tier Gemini Flash Lite if primary model is still under 503 demand spike
+  console.warn(`[StereoLab API] Falling back to ${FALLBACK_MODEL} after transient upstream errors.`);
+  try {
+    return await ai.models.generateContent({
+      model: FALLBACK_MODEL,
+      contents: params.contents,
+      config: params.config ?? {},
+    });
+  } catch (fallbackErr) {
+    throw fallbackErr ?? lastError;
+  }
+}
+
 function handleGeminiRouteError(res: Response, error: unknown, context: string) {
   console.error(`[StereoLab API] ${context} failed:`, error);
-  const message =
-    error instanceof Error ? error.message : 'Unexpected error calling Gemini API.';
-  const status =
-    message.includes('GEMINI_API_KEY') || message.includes('API_KEY_INVALID')
-      ? 400
-      : message.includes('RESOURCE_EXHAUSTED') || message.includes('429')
-        ? 429
-        : 500;
+  const { status, message } = extractReadableErrorMessage(error);
   res.status(status).json({ error: message });
 }
 
 const app = express();
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '15mb' }));
 
 // Health check
 app.get('/api/health', (_req: Request, res: Response) => {
@@ -91,9 +216,9 @@ Determine:
 6. Present symmetry elements (e.g., "Plane of symmetry (σ)", "Center of inversion (i)", "C2 axis of symmetry", or ["None (C1 asymmetric)"]).
 7. A high-yield JEE Advanced insight on optical rotation, dipole moment, melting/boiling point, or stereoselective reactivity.`;
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const response = await generateContentWithRetry(ai, {
       contents: prompt,
+      useLowThinking: true,
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -147,7 +272,7 @@ Determine:
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const parsed = parseModelJson<Record<string, unknown>>(response.text, 'object');
     res.json(parsed);
   } catch (error) {
     handleGeminiRouteError(res, error, 'analyze-stereo');
@@ -172,9 +297,9 @@ Generate up to 6 distinct, chemically valid isomers covering ALL major applicabl
 
 For EVERY isomer, provide realistic 3D Cartesian coordinates in Angstroms (C-C ~1.54 Å, C=C ~1.34 Å, C-H ~1.09 Å, C-O ~1.43 Å, tetrahedral 109.5° or trigonal planar 120°), with integer atom IDs starting at 0, valid valence bonds, exact formula matching "${formula}", category from ["Enantiomer", "Diastereomer", "E/Z Geometric", "Meso Compound", "Chain Isomer", "Position Isomer", "Functional Isomer", "Metamer", "Tautomer", "Conformer"], and a concise keyDifference note explaining the structural/stereochemical difference and physical property impact (dipole, BP/MP, optical rotation).`;
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const response = await generateContentWithRetry(ai, {
       contents: prompt,
+      useLowThinking: true,
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -227,7 +352,7 @@ For EVERY isomer, provide realistic 3D Cartesian coordinates in Angstroms (C-C ~
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '[]').trim());
+    const parsed = parseModelJson<unknown[]>(response.text, 'array');
     res.json({ isomers: parsed });
   } catch (error) {
     handleGeminiRouteError(res, error, 'generate-isomers');
@@ -263,8 +388,8 @@ Also provide:
 - possibleIsomers (3 to 5 key possible structural isomers and stereoisomers with name, type, and brief note)
 - reactionPathways (4 to 6 key Class 11 & 12 JEE Organic Chemistry reactions with name, reagents, product, and mechanismNote explaining WHY the mechanism proceeds that way).`;
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const response = await generateContentWithRetry(ai, {
+      useLowThinking: true,
       contents: {
         parts: [
           {
@@ -355,7 +480,7 @@ Also provide:
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const parsed = parseModelJson<Record<string, unknown>>(response.text, 'object');
     res.json(parsed);
   } catch (error) {
     handleGeminiRouteError(res, error, 'scan-structure');
@@ -372,12 +497,12 @@ app.post('/api/gemini/tutor', async (req: Request, res: Response) => {
     }
 
     const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
+    const response = await generateContentWithRetry(ai, {
+      useLowThinking: true,
       contents: `Active Molecule Context: ${JSON.stringify(moleculeContext ?? {})}\n\nStudent Question: ${question.trim()}`,
       config: {
         systemInstruction:
-          'You are an expert JEE Advanced Organic Chemistry tutor inside StereoLab 3D. Answer concisely in clear, structured plain text with exact IUPAC/CIP terminology, stereochemical rules, and exam takeaways. Keep responses focused and under 180 words.',
+          'You are an expert JEE Advanced Organic & Inorganic Chemistry tutor inside StereoLab 3D. Answer concisely in clear, structured plain text with exact IUPAC/CIP/VSEPR/CFT terminology, periodic/stereochemical rules, exceptions, and exam takeaways. Keep responses focused and under 180 words.',
       },
     });
 
@@ -385,6 +510,31 @@ app.post('/api/gemini/tutor', async (req: Request, res: Response) => {
   } catch (error) {
     handleGeminiRouteError(res, error, 'tutor');
   }
+});
+
+// Return JSON (never HTML or empty body) for unknown /api routes or JSON body-parser errors
+app.all('/api/{*splat}', (_req: Request, res: Response) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+app.use((err: any, _req: Request, res: Response, next: express.NextFunction) => {
+  if (!err) {
+    next();
+    return;
+  }
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    res.status(413).json({
+      error: 'Uploaded image is too large. Please try a closer or smaller photo.',
+    });
+    return;
+  }
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({ error: 'Invalid JSON request payload.' });
+    return;
+  }
+  res.status(err.status || 500).json({
+    error: err.message || 'Internal server error.',
+  });
 });
 
 async function startServer() {

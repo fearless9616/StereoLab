@@ -7,6 +7,7 @@ import {
   GraduationCap,
   HardDrive,
   Home,
+  Layers,
   Moon,
   ScanLine,
   ShieldCheck,
@@ -43,6 +44,7 @@ import { HomeWorkspace } from './components/HomeWorkspace';
 import { LabWorkspace } from './components/LabWorkspace';
 import { IsomersWorkspace } from './components/IsomersWorkspace';
 import { SyllabusWorkspace } from './components/SyllabusWorkspace';
+import { InorganicWorkspace } from './components/InorganicWorkspace';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { ToolkitWorkspace, type ToolkitToolId } from './components/ToolkitWorkspace';
 import { SettingsAuthModal } from './components/SettingsAuthModal';
@@ -97,7 +99,8 @@ const NAV_ITEMS: Array<{
   { id: 'home', label: 'Studio', shortLabel: 'Home', icon: Home },
   { id: 'lab', label: '3D Lab', shortLabel: '3D Lab', icon: Atom },
   { id: 'isomers', label: 'Isomers', shortLabel: 'Isomers', icon: FlaskConical },
-  { id: 'syllabus', label: 'JEE Syllabus', shortLabel: 'Syllabus', icon: GraduationCap },
+  { id: 'syllabus', label: 'Organic', shortLabel: 'Organic', icon: GraduationCap },
+  { id: 'inorganic', label: 'Inorganic', shortLabel: 'Inorg', icon: Layers },
   { id: 'scan', label: 'AI Scan', shortLabel: 'Scan', icon: ScanLine },
   { id: 'toolkit', label: 'Toolkit', shortLabel: 'Toolkit', icon: BookOpen },
 ];
@@ -340,7 +343,7 @@ export default function App() {
                 StereoLab 3D
               </span>
               <span className="hidden sm:block text-[10px] font-medium text-[var(--text-muted)]">
-                JEE Organic Studio
+                JEE Chemistry Studio
               </span>
             </div>
           </button>
@@ -357,7 +360,7 @@ export default function App() {
                   key={id}
                   type="button"
                   onClick={() => setActiveModule(id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap ${
                     active
                       ? 'bg-[#7C5CFF] text-white shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -458,6 +461,8 @@ export default function App() {
             />
           )}
 
+          {activeModule === 'inorganic' && <InorganicWorkspace />}
+
           {activeModule === 'scan' && (
             <ScannerWorkspace
               onOpenInLab={handleOpenInLab}
@@ -482,7 +487,7 @@ export default function App() {
         {/* Mobile Bottom iOS Dock (< 1024px) */}
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden shrink-0 h-16 px-1.5 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] grid grid-cols-6 items-center"
+          className="lg:hidden shrink-0 h-16 px-1 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] grid grid-cols-7 items-center"
         >
           {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
             const active = activeModule === id;
@@ -491,7 +496,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => setActiveModule(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[10px] font-semibold transition-colors ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl text-[9.5px] font-semibold transition-colors ${
                   active
                     ? 'text-[#6D4AFF] dark:text-[#A78BFA] bg-[#7C5CFF]/12'
                     : 'text-[var(--text-secondary)]'

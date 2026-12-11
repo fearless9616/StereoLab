@@ -13,6 +13,7 @@ import {
 import type { JeeSyllabusChapter, JeeSyllabusTopic, Molecule3D } from '../types/chemistry';
 import { JEE_SYLLABUS_CHAPTERS } from '../data/jeeSyllabus';
 import { ALL_PRESET_MAP } from '../chemistry/presets';
+import { postJsonApi } from '../services/api';
 
 interface SyllabusWorkspaceProps {
   masteredTopicIds: string[];
@@ -103,20 +104,18 @@ export const SyllabusWorkspace: React.FC<SyllabusWorkspaceProps> = ({
   const handleAskAiWhy = async (topic: JeeSyllabusTopic) => {
     setAiLoadingId(topic.id);
     try {
-      const res = await fetch('/api/gemini/tutor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postJsonApi<{ answer: string }>(
+        '/api/gemini/tutor',
+        {
           question: `Explain the deep orbital, electronic, and stereochemical WHY behind "${topic.title}" (${topic.keyEquation}) with one classic JEE Advanced multi-concept problem trick.`,
           moleculeContext: {
             chapter: activeChapter.title,
             topic: topic.title,
             equation: topic.keyEquation,
           },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Unable to fetch AI mechanism breakdown.');
+        },
+        'AI mechanism breakdown',
+      );
       setAiDeepDive((prev) => ({ ...prev, [topic.id]: data.answer }));
     } catch (err) {
       setAiDeepDive((prev) => ({

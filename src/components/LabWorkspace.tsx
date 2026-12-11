@@ -53,6 +53,7 @@ import {
   STARTER_PRESETS,
   TRANS_2_BUTENE,
 } from '../chemistry/presets';
+import { postJsonApi } from '../services/api';
 import { MolecularViewport3D } from './MolecularViewport3D';
 
 interface LabWorkspaceProps {
@@ -385,19 +386,17 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     setAiLoading(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/gemini/analyze-stereo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postJsonApi<StereoAnalysisResult>(
+        '/api/gemini/analyze-stereo',
+        {
           atoms: displayMolecule.atoms,
           bonds: displayMolecule.bonds,
           formula: localStereo.formula,
           currentName: displayMolecule.iupacName,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `Analysis failed (${res.status})`);
-      setAiAnalysis(data as StereoAnalysisResult);
+        },
+        'Stereochemistry analysis',
+      );
+      setAiAnalysis(data);
     } catch (err) {
       setAiError(
         err instanceof Error ? err.message : 'Unable to complete AI stereochemistry analysis.',
@@ -411,17 +410,15 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     setLabIsomersLoading(true);
     setLabIsomersError(null);
     try {
-      const res = await fetch('/api/gemini/generate-isomers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postJsonApi<{ isomers?: any[] }>(
+        '/api/gemini/generate-isomers',
+        {
           formula: localStereo.formula,
           iupacName: aiAnalysis?.iupacName || displayMolecule.iupacName,
           commonName: aiAnalysis?.commonName || displayMolecule.commonName,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `Isomer generation failed (${res.status})`);
+        },
+        'Isomer generation',
+      );
       const list = Array.isArray(data.isomers) ? data.isomers : [];
       const built: LabGeneratedIsomer[] = list.map((item: any, idx: number) => {
         const rawAtoms = (item.atoms || []).map((a: any, i: number) => ({
@@ -475,10 +472,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     setTutorLoading(true);
     setTutorAnswer(null);
     try {
-      const res = await fetch('/api/gemini/tutor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postJsonApi<{ answer: string }>(
+        '/api/gemini/tutor',
+        {
           question: tutorQuestion.trim(),
           moleculeContext: {
             iupacName: displayMolecule.iupacName,
@@ -490,10 +486,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             geometricConfig: localStereo.geometricConfig,
             chiralCenters: localStereo.chiralCenters,
           },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Tutor request failed');
+        },
+        'AI study tutor',
+      );
       setTutorAnswer(data.answer);
     } catch (err) {
       setTutorAnswer(

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Molecule3D, SavedScanRecord } from '../types/chemistry';
 import { analyzeLocalStereochemistry, centerAtoms } from '../chemistry/engine';
+import { postJsonApi } from '../services/api';
 import { MolecularViewport3D } from './MolecularViewport3D';
 
 interface ScannerWorkspaceProps {
@@ -27,8 +28,11 @@ async function compressImageToJpeg(source: HTMLImageElement | HTMLVideoElement):
     source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
   const rawH =
     source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
-  const maxDim = 1024;
-  const scale = Math.min(1, maxDim / Math.max(rawW || 1, rawH || 1));
+  if (!rawW || !rawH) {
+    throw new Error('Camera frame or image has zero dimensions. Please wait a moment and try again.');
+  }
+  const maxDim = 896;
+  const scale = Math.min(1, maxDim / Math.max(rawW, rawH));
   const w = Math.max(1, Math.round(rawW * scale));
   const h = Math.max(1, Math.round(rawH * scale));
 
@@ -37,9 +41,15 @@ async function compressImageToJpeg(source: HTMLImageElement | HTMLVideoElement):
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, w, h);
   ctx.drawImage(source, 0, 0, w, h);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-  return { dataUrl, base64: dataUrl.split(',')[1] };
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+  const base64 = dataUrl.split(',')[1] || '';
+  if (base64.length < 32) {
+    throw new Error('Could not encode image data. Please try another photo.');
+  }
+  return { dataUrl, base64 };
 }
 
 export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
@@ -54,6 +64,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [lastPayload, setLastPayload] = useState<{ base64: string; dataUrl: string } | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<SavedScanRecord | null>(null);
@@ -111,21 +122,18 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
 
   const runGeminiScan = async (base64: string, dataUrl: string) => {
     setPreviewUrl(dataUrl);
+    setLastPayload({ base64, dataUrl });
     setScanning(true);
     setScanError(null);
     setScanResult(null);
     setReconstructedMol(null);
 
     try {
-      const res = await fetch('/api/gemini/scan-structure', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageData: base64, mimeType: 'image/jpeg' }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Structure scan failed (${res.status})`);
-      }
+      const data = await postJsonApi<any>(
+        '/api/gemini/scan-structure',
+        { imageData: base64, mimeType: 'image/jpeg' },
+        'Structure scan',
+      );
 
       const rawAtoms = (Array.isArray(data.atoms) ? data.atoms : []).map(
         (a: any, idx: number) => ({
@@ -137,12 +145,24 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
           hybridization: a.element === 'H' ? ('NONE' as const) : ('SP3' as const),
         }),
       );
-      const bonds = (Array.isArray(data.bonds) ? data.bonds : []).map((b: any) => ({
-        fromId: Number(b.fromId),
-        toId: Number(b.toId),
-        order: (b.order === 3 ? 3 : b.order === 2 ? 2 : 1) as 1 | 2 | 3,
-        stereo: 'NONE' as const,
-      }));
+      if (rawAtoms.length === 0) {
+        throw new Error(
+          'No clear chemical structure could be reconstructed from this image. Try framing a bond-line formula, Fischer projection, or textbook diagram more closely.',
+        );
+      }
+
+      const validAtomIds = new Set(rawAtoms.map((a: { id: number }) => a.id));
+      const bonds = (Array.isArray(data.bonds) ? data.bonds : [])
+        .map((b: any) => ({
+          fromId: Number(b.fromId),
+          toId: Number(b.toId),
+          order: (b.order === 3 ? 3 : b.order === 2 ? 2 : 1) as 1 | 2 | 3,
+          stereo: 'NONE' as const,
+        }))
+        .filter(
+          (b: { fromId: number; toId: number }) =>
+            validAtomIds.has(b.fromId) && validAtomIds.has(b.toId) && b.fromId !== b.toId,
+        );
 
       const centered = centerAtoms(rawAtoms);
       const { annotatedAtoms, summary } = analyzeLocalStereochemistry(centered, bonds);
@@ -208,9 +228,18 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
       setScanError('Please upload a JPG, PNG, or WebP image of a chemical structure.');
       return;
     }
+    setScanError(null);
     const reader = new FileReader();
+    reader.onerror = () => {
+      setScanError('Could not read the selected image file. Please try again.');
+    };
     reader.onload = () => {
       const img = new Image();
+      img.onerror = () => {
+        setScanError(
+          'This image format could not be decoded by your browser. Please upload a JPG, PNG, or WebP photo.',
+        );
+      };
       img.onload = async () => {
         try {
           const { dataUrl, base64 } = await compressImageToJpeg(img);
@@ -353,6 +382,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
+                e.target.value = '';
                 if (file) void handleFileSelected(file);
               }}
             />
@@ -375,7 +405,7 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
                 Upload or Drop Structure Photo
               </p>
               <p className="text-xs text-[var(--text-secondary)] max-w-sm">
-                Supports handwritten bond-line formulas, wedge-dash sketches, Newman diagrams & textbook figures. Automatically optimized to 1024px JPEG.
+                Supports handwritten bond-line formulas, wedge-dash sketches, Newman diagrams & textbook figures. Automatically optimized to 896px JPEG.
               </p>
             </div>
 
@@ -400,8 +430,21 @@ export const ScannerWorkspace: React.FC<ScannerWorkspaceProps> = ({
         )}
 
         {scanError && (
-          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185]">
-            {scanError}
+          <div
+            role="alert"
+            className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 dark:text-[#FB7185] flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="leading-relaxed">{scanError}</span>
+            {lastPayload && !scanning && (
+              <button
+                type="button"
+                onClick={() => void runGeminiScan(lastPayload.base64, lastPayload.dataUrl)}
+                className="px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry Scan</span>
+              </button>
+            )}
           </div>
         )}
 
