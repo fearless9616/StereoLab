@@ -39,6 +39,8 @@ interface HomeWorkspaceProps {
   onOpenInLab: (mol: Molecule3D) => void;
   onQuickPubChemSearch: (query: string) => void;
   onJumpToToolkitTool: (tool: 'mo' | 'chair' | 'newman' | 'flashcards' | 'quiz') => void;
+  onJumpToInorganicQuiz: () => void;
+  onJumpToOrganicQuiz: () => void;
 }
 
 const SPOTLIGHT_PRESETS = [
@@ -61,6 +63,8 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
   onOpenInLab,
   onQuickPubChemSearch,
   onJumpToToolkitTool,
+  onJumpToInorganicQuiz,
+  onJumpToOrganicQuiz,
 }) => {
   const [quickQuery, setQuickQuery] = useState('');
   const [spotlightMol, setSpotlightMol] = useState<Molecule3D>(activeMolecule);
@@ -402,6 +406,48 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
                 Quick Studio Tools
               </h2>
               <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={onJumpToOrganicQuiz}
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-violet-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-violet-500/15 text-[#6D4AFF] dark:text-[#A78BFA] flex items-center justify-center shrink-0">
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                        Organic Chapterwise JEE Quiz (13 Ch · PDF Bank)
+                      </p>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        Chapterwise & Selected Chapters · Mains/Adv, Trick & Exception tags + Concept Pellets
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onJumpToInorganicQuiz}
+                  className="w-full p-3 rounded-2xl bg-[var(--bg-surface-muted)] hover:border-sky-500/60 border border-[var(--border-hairline)] flex items-center justify-between gap-3 transition-all text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-xs font-bold text-[var(--text-primary)]">
+                        Inorganic Chapterwise JEE Quiz (11 Ch · PDF Bank)
+                      </p>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        Arjuna XI & Lakshya XII · Selected Chapters, +4/+1/−2 CBT & Concept Pellets
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                </button>
+
                 <button
                   type="button"
                   onClick={() => onNavigate('inorganic')}

@@ -124,11 +124,11 @@ async function generateContentWithRetry(
   };
 
   let lastError: unknown = null;
-  const delaysMs = [0, 700, 1500];
+  const primaryDelaysMs = [0, 450];
 
-  for (let attempt = 0; attempt < delaysMs.length; attempt++) {
-    if (delaysMs[attempt] > 0) {
-      await new Promise((r) => setTimeout(r, delaysMs[attempt]));
+  for (let attempt = 0; attempt < primaryDelaysMs.length; attempt++) {
+    if (primaryDelaysMs[attempt] > 0) {
+      await new Promise((r) => setTimeout(r, primaryDelaysMs[attempt]));
     }
     try {
       return await ai.models.generateContent({
@@ -141,23 +141,30 @@ async function generateContentWithRetry(
       if (!isTransientGeminiError(err)) {
         throw err;
       }
-      console.warn(
-        `[StereoLab API] ${PRIMARY_MODEL} attempt ${attempt + 1} transient error, retrying...`,
-      );
     }
   }
 
-  // Fallback to fast free-tier Gemini Flash Lite if primary model is still under 503 demand spike
-  console.warn(`[StereoLab API] Falling back to ${FALLBACK_MODEL} after transient upstream errors.`);
-  try {
-    return await ai.models.generateContent({
-      model: FALLBACK_MODEL,
-      contents: params.contents,
-      config: params.config ?? {},
-    });
-  } catch (fallbackErr) {
-    throw fallbackErr ?? lastError;
+  // Silently fall back to fast free-tier Gemini Flash Lite during upstream transient demand spikes
+  const fallbackDelaysMs = [0, 600];
+  for (let attempt = 0; attempt < fallbackDelaysMs.length; attempt++) {
+    if (fallbackDelaysMs[attempt] > 0) {
+      await new Promise((r) => setTimeout(r, fallbackDelaysMs[attempt]));
+    }
+    try {
+      return await ai.models.generateContent({
+        model: FALLBACK_MODEL,
+        contents: params.contents,
+        config: params.config ?? {},
+      });
+    } catch (fallbackErr) {
+      lastError = fallbackErr;
+      if (!isTransientGeminiError(fallbackErr)) {
+        throw fallbackErr;
+      }
+    }
   }
+
+  throw lastError;
 }
 
 function handleGeminiRouteError(res: Response, error: unknown, context: string) {
@@ -490,16 +497,20 @@ Also provide:
 // 4. JEE Stereochemistry AI Study Tutor (Contextual Q&A on active molecule)
 app.post('/api/gemini/tutor', async (req: Request, res: Response) => {
   try {
-    const { question, moleculeContext } = req.body ?? {};
+    const { question, moleculeContext, topicTitle } = req.body ?? {};
     if (typeof question !== 'string' || !question.trim()) {
       res.status(400).json({ error: 'Please enter a chemistry question.' });
       return;
     }
 
     const ai = getGeminiClient();
+    const contextHeader =
+      typeof topicTitle === 'string' && topicTitle.trim()
+        ? `Topic: ${topicTitle.trim()}\nActive Context: ${JSON.stringify(moleculeContext ?? {})}`
+        : `Active Molecule Context: ${JSON.stringify(moleculeContext ?? {})}`;
     const response = await generateContentWithRetry(ai, {
       useLowThinking: true,
-      contents: `Active Molecule Context: ${JSON.stringify(moleculeContext ?? {})}\n\nStudent Question: ${question.trim()}`,
+      contents: `${contextHeader}\n\nStudent Question: ${question.trim()}`,
       config: {
         systemInstruction:
           'You are an expert JEE Advanced Organic & Inorganic Chemistry tutor inside StereoLab 3D. Answer concisely in clear, structured plain text with exact IUPAC/CIP/VSEPR/CFT terminology, periodic/stereochemical rules, exceptions, and exam takeaways. Keep responses focused and under 180 words.',

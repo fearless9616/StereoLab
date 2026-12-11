@@ -43,8 +43,8 @@ import {
 import { HomeWorkspace } from './components/HomeWorkspace';
 import { LabWorkspace } from './components/LabWorkspace';
 import { IsomersWorkspace } from './components/IsomersWorkspace';
-import { SyllabusWorkspace } from './components/SyllabusWorkspace';
-import { InorganicWorkspace } from './components/InorganicWorkspace';
+import { SyllabusWorkspace, type OrganicWorkspaceView } from './components/SyllabusWorkspace';
+import { InorganicWorkspace, type InorganicSubTab } from './components/InorganicWorkspace';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { ToolkitWorkspace, type ToolkitToolId } from './components/ToolkitWorkspace';
 import { SettingsAuthModal } from './components/SettingsAuthModal';
@@ -146,6 +146,8 @@ export default function App() {
   // Cross-module quick jump props
   const [pendingPubChemQuery, setPendingPubChemQuery] = useState<string | null>(null);
   const [requestedToolkitTool, setRequestedToolkitTool] = useState<ToolkitToolId | null>(null);
+  const [requestedInorganicTab, setRequestedInorganicTab] = useState<InorganicSubTab | null>(null);
+  const [requestedOrganicView, setRequestedOrganicView] = useState<OrganicWorkspaceView | null>(null);
 
   // Syllabus & Flashcard mastery persisted locally
   const [masteredTopicIds, setMasteredTopicIds] = useState<string[]>(() =>
@@ -423,6 +425,14 @@ export default function App() {
                 setRequestedToolkitTool(tool);
                 setActiveModule('toolkit');
               }}
+              onJumpToInorganicQuiz={() => {
+                setRequestedInorganicTab('drill');
+                setActiveModule('inorganic');
+              }}
+              onJumpToOrganicQuiz={() => {
+                setRequestedOrganicView('quiz');
+                setActiveModule('syllabus');
+              }}
             />
           )}
 
@@ -458,10 +468,17 @@ export default function App() {
               masteredTopicIds={masteredTopicIds}
               onToggleMastered={toggleMasteredTopic}
               onOpenInLab={handleOpenInLab}
+              initialView={requestedOrganicView}
+              onConsumeInitialView={() => setRequestedOrganicView(null)}
             />
           )}
 
-          {activeModule === 'inorganic' && <InorganicWorkspace />}
+          {activeModule === 'inorganic' && (
+            <InorganicWorkspace
+              initialSubTab={requestedInorganicTab}
+              onConsumeInitialSubTab={() => setRequestedInorganicTab(null)}
+            />
+          )}
 
           {activeModule === 'scan' && (
             <ScannerWorkspace

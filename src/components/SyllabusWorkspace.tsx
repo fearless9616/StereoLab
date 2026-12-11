@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -9,17 +9,41 @@ import {
   Loader2,
   Search,
   Sparkles,
+  Trophy,
 } from 'lucide-react';
 import type { JeeSyllabusChapter, JeeSyllabusTopic, Molecule3D } from '../types/chemistry';
 import { JEE_SYLLABUS_CHAPTERS } from '../data/jeeSyllabus';
 import { ALL_PRESET_MAP } from '../chemistry/presets';
 import { postJsonApi } from '../services/api';
+import { JeeChapterQuizStudio } from './JeeChapterQuizStudio';
+import { JEE_ORGANIC_BANK, JEE_ORGANIC_QUIZ_CHAPTERS } from '../data/jeeOrganicBank';
+
+export type OrganicWorkspaceView = 'syllabus' | 'quiz';
 
 interface SyllabusWorkspaceProps {
   masteredTopicIds: string[];
   onToggleMastered: (topicId: string) => void;
   onOpenInLab: (molecule: Molecule3D) => void;
+  initialView?: OrganicWorkspaceView | null;
+  onConsumeInitialView?: () => void;
 }
+
+const ORG_SYLLABUS_TO_QUIZ_CHAPTER: Record<string, string> = {
+  'ch-01-goc': 'org-goc',
+  'ch-02-hybridization-planes': 'org-iupac',
+  'ch-03-isomerism-stereo': 'org-optical',
+  'ch-04-alkanes': 'org-hydrocarbons',
+  'ch-05-alkenes': 'org-hydrocarbons',
+  'ch-06-alkynes': 'org-hydrocarbons',
+  'ch-07-aromatics': 'org-hydrocarbons',
+  'ch-08-haloalkanes': 'org-haloalkanes',
+  'ch-09-alcohols-phenols-ethers': 'org-alcohols',
+  'ch-10-aldehydes-ketones': 'org-carbonyls',
+  'ch-11-carboxylic-acids': 'org-carbonyls',
+  'ch-12-amines': 'org-amines',
+  'ch-13-biomolecules-polymers': 'org-biomolecules',
+  'ch-14-poc': 'org-purification',
+};
 
 const ACCENT_CARD_BG: Record<JeeSyllabusChapter['accentTone'], string> = {
   indigo: 'bg-[#7C5CFF]/10 dark:bg-[#7C5CFF]/15 border-[#7C5CFF]/30',
@@ -43,13 +67,24 @@ export const SyllabusWorkspace: React.FC<SyllabusWorkspaceProps> = ({
   masteredTopicIds,
   onToggleMastered,
   onOpenInLab,
+  initialView,
+  onConsumeInitialView,
 }) => {
+  const [viewMode, setViewMode] = useState<OrganicWorkspaceView>(initialView ?? 'syllabus');
+  const [requestedQuizChapterId, setRequestedQuizChapterId] = useState<string | null>(null);
   const [classFilter, setClassFilter] = useState<'All' | 'Class 11' | 'Class 12'>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedChapterId, setSelectedChapterId] = useState(JEE_SYLLABUS_CHAPTERS[0].id);
   const [selectedTopicId, setSelectedTopicId] = useState(
     JEE_SYLLABUS_CHAPTERS[0].topics[0].id,
   );
+
+  useEffect(() => {
+    if (initialView) {
+      setViewMode(initialView);
+      onConsumeInitialView?.();
+    }
+  }, [initialView, onConsumeInitialView]);
 
   // AI Mechanism Deep-Dive state
   const [aiDeepDive, setAiDeepDive] = useState<Record<string, string>>({});
@@ -145,41 +180,89 @@ export const SyllabusWorkspace: React.FC<SyllabusWorkspaceProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Mastery Meter */}
-          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">Mastery</span>
-            <div className="w-20 h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[#7C5CFF] transition-all duration-300"
-                style={{ width: `${overallPct}%` }}
-              />
-            </div>
-            <span className="font-mono-tabular text-xs font-bold text-[#6D4AFF] dark:text-[#A78BFA]">
-              {masteredSet.size}/{totalTopics}
-            </span>
+          {/* Primary View Switch: Syllabus & Mechanisms vs Chapterwise JEE Quiz */}
+          <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+            <button
+              type="button"
+              onClick={() => setViewMode('syllabus')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                viewMode === 'syllabus'
+                  ? 'bg-[#7C5CFF] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Syllabus & Mechanisms (14)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('quiz')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                viewMode === 'quiz'
+                  ? 'bg-[#7C5CFF] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span>Chapterwise JEE Quiz ({JEE_ORGANIC_QUIZ_CHAPTERS.length} Ch)</span>
+            </button>
           </div>
 
-          {/* Class Filter Segmented Pill */}
-          <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
-            {(['All', 'Class 11', 'Class 12'] as const).map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => setClassFilter(lvl)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${
-                  classFilter === lvl
-                    ? 'bg-[#7C5CFF] text-white font-semibold shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {lvl}
-              </button>
-            ))}
-          </div>
+          {viewMode === 'syllabus' && (
+            <>
+              {/* Mastery Meter */}
+              <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                <span className="text-xs font-medium text-[var(--text-secondary)]">Mastery</span>
+                <div className="w-20 h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#7C5CFF] transition-all duration-300"
+                    style={{ width: `${overallPct}%` }}
+                  />
+                </div>
+                <span className="font-mono-tabular text-xs font-bold text-[#6D4AFF] dark:text-[#A78BFA]">
+                  {masteredSet.size}/{totalTopics}
+                </span>
+              </div>
+
+              {/* Class Filter Segmented Pill */}
+              <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)]">
+                {(['All', 'Class 11', 'Class 12'] as const).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setClassFilter(lvl)}
+                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${
+                      classFilter === lvl
+                        ? 'bg-[#7C5CFF] text-white font-semibold shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Main Split View: Chapter List + Mechanism Deep-Dive Stage */}
+      {/* Organic Chapterwise & Selected-Chapters JEE Quiz Studio OR Syllabus Split View */}
+      {viewMode === 'quiz' ? (
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5">
+          <div className="max-w-7xl mx-auto">
+            <JeeChapterQuizStudio
+              subject="organic"
+              title="JEE Organic Chapterwise & Selected-Chapters Quiz"
+              subtitle="Extracted from Arjuna Class XI & Lakshya Class XII Topper’s Booklets — sorted Class 11 → Class 12 with Mains/Adv & Trick/Exception tags and 5-layer concept-gap pellets."
+              chapters={JEE_ORGANIC_QUIZ_CHAPTERS}
+              questions={JEE_ORGANIC_BANK}
+              storageKey="stereolab_organic_pdf_quiz_v1"
+              initialChapterId={requestedQuizChapterId}
+              onConsumeInitialChapterId={() => setRequestedQuizChapterId(null)}
+            />
+          </div>
+        </div>
+      ) : (
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
         {/* Left Sidebar: Search & 14 Chapters */}
         <aside className="w-full lg:w-[360px] xl:w-[400px] shrink-0 lg:overflow-y-auto p-4 space-y-3 border-b lg:border-b-0 lg:border-r border-[var(--border-hairline)] bg-[var(--bg-surface)]/50">
@@ -258,7 +341,19 @@ export const SyllabusWorkspace: React.FC<SyllabusWorkspaceProps> = ({
                   {activeChapter.title}
                 </h2>
               </div>
-              <BookOpen className={`w-6 h-6 shrink-0 ${ACCENT_TEXT[activeChapter.accentTone]}`} />
+              <button
+                type="button"
+                onClick={() => {
+                  setRequestedQuizChapterId(
+                    ORG_SYLLABUS_TO_QUIZ_CHAPTER[activeChapter.id] ?? null,
+                  );
+                  setViewMode('quiz');
+                }}
+                className="px-3.5 py-2 rounded-full bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                <span>Quiz This Chapter</span>
+              </button>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
               {activeChapter.summary}
@@ -416,6 +511,7 @@ export const SyllabusWorkspace: React.FC<SyllabusWorkspaceProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

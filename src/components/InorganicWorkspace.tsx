@@ -27,14 +27,21 @@ import {
 import { postJsonApi } from '../services/api';
 import { InorganicPeriodicLab } from './InorganicPeriodicLab';
 import { InorganicCalculators } from './InorganicCalculators';
+import { JeeChapterQuizStudio } from './JeeChapterQuizStudio';
+import { JEE_INORGANIC_BANK, JEE_INORGANIC_QUIZ_CHAPTERS } from '../data/jeeInorganicBank';
 
-type InorganicSubTab =
+export type InorganicSubTab =
   | 'periodic'
   | 'syllabus'
   | 'exceptions'
   | 'calculators'
   | 'formulas'
   | 'drill';
+
+interface InorganicWorkspaceProps {
+  initialSubTab?: InorganicSubTab | null;
+  onConsumeInitialSubTab?: () => void;
+}
 
 const INORGANIC_MASTERED_KEY = 'stereolab_inorganic_mastered_v1';
 
@@ -48,8 +55,22 @@ const SUB_TABS: Array<{
   { id: 'exceptions', label: 'Exceptions Vault (24)', icon: AlertTriangle },
   { id: 'calculators', label: 'CFT, VSEPR & Slater', icon: Calculator },
   { id: 'formulas', label: 'Formulas & Salt Lab', icon: FlaskConical },
-  { id: 'drill', label: 'Exceptions Drill', icon: Trophy },
+  { id: 'drill', label: 'Chapterwise Quiz', icon: Trophy },
 ];
+
+const INORG_SYLLABUS_TO_QUIZ_CHAPTER: Record<string, string> = {
+  inorg_ch1: 'inorg-periodicity',
+  inorg_ch2: 'inorg-bonding',
+  inorg_ch3: 'inorg-sblock',
+  inorg_ch4: 'inorg-pblock-11',
+  inorg_ch5: 'inorg-pblock-12',
+  inorg_ch6: 'inorg-pblock-12',
+  inorg_ch7: 'inorg-dfblock',
+  inorg_ch8: 'inorg-coordination',
+  inorg_ch9: 'inorg-metallurgy',
+  inorg_ch10: 'inorg-salt-analysis',
+  inorg_ch11: 'inorg-redox',
+};
 
 const EXCEPTION_CATEGORIES: Array<'All' | InorganicException['category']> = [
   'All',
@@ -69,8 +90,21 @@ const FORMULA_CATEGORIES: Array<'All' | InorganicFormulaCard['category']> = [
   'Master Orders',
 ];
 
-export const InorganicWorkspace: React.FC = () => {
-  const [subTab, setSubTab] = useState<InorganicSubTab>('periodic');
+export const InorganicWorkspace: React.FC<InorganicWorkspaceProps> = ({
+  initialSubTab,
+  onConsumeInitialSubTab,
+}) => {
+  const [subTab, setSubTab] = useState<InorganicSubTab>(initialSubTab ?? 'periodic');
+  const [quizDeck, setQuizDeck] = useState<'jee_adv' | 'exceptions_rapid'>('jee_adv');
+  const [requestedQuizChapterId, setRequestedQuizChapterId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+      if (initialSubTab === 'drill') setQuizDeck('jee_adv');
+      onConsumeInitialSubTab?.();
+    }
+  }, [initialSubTab, onConsumeInitialSubTab]);
 
   // Persistent syllabus topic mastery
   const [masteredIds, setMasteredIds] = useState<string[]>(() => {
@@ -393,12 +427,30 @@ export const InorganicWorkspace: React.FC = () => {
             {/* Selected Chapter Detail & Deep Topics */}
             <section className="lg:col-span-8 space-y-4">
               <div className="ios-card p-5 space-y-2">
-                <p className="font-mono-tabular text-[11px] font-semibold text-[#6D4AFF] dark:text-[#38BDF8]">
-                  Chapter {activeChapter.number} · {activeChapter.classLevel} · {activeChapter.weightage}
-                </p>
-                <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                  {activeChapter.title}
-                </h2>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-mono-tabular text-[11px] font-semibold text-[#6D4AFF] dark:text-[#38BDF8]">
+                      Chapter {activeChapter.number} · {activeChapter.classLevel} · {activeChapter.weightage}
+                    </p>
+                    <h2 className="font-display text-xl font-bold text-[var(--text-primary)] mt-0.5">
+                      {activeChapter.title}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRequestedQuizChapterId(
+                        INORG_SYLLABUS_TO_QUIZ_CHAPTER[activeChapter.id] ?? null,
+                      );
+                      setQuizDeck('jee_adv');
+                      setSubTab('drill');
+                    }}
+                    className="px-3.5 py-2 rounded-full bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#08101A] text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                  >
+                    <Trophy className="w-3.5 h-3.5" />
+                    <span>Quiz This Chapter</span>
+                  </button>
+                </div>
                 <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                   {activeChapter.summary}
                 </p>
@@ -747,18 +799,58 @@ export const InorganicWorkspace: React.FC = () => {
           </div>
         )}
 
-        {/* TAB 6: JEE Inorganic Exceptions Rapid-Fire Drill */}
+        {/* TAB 6: JEE Advanced Practice Quiz (Periodic Trends & Coordination) + Rapid Exceptions Drill */}
         {subTab === 'drill' && (
-          <section className="max-w-3xl mx-auto ios-card p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
-              <div>
-                <p className="font-mono-tabular text-xs font-semibold text-[#6D4AFF] dark:text-[#38BDF8]">
-                  Question {quizIndex + 1} of {JEE_INORGANIC_QUIZ.length} · {currentQuestion.difficulty} · {currentQuestion.topic}
-                </p>
-                <h2 className="font-display text-lg font-bold text-[var(--text-primary)] mt-1">
-                  JEE Inorganic Exceptions Rapid-Fire Drill
-                </h2>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] max-w-full">
+                <button
+                  type="button"
+                  onClick={() => setQuizDeck('jee_adv')}
+                  className={`px-3 py-1.5 rounded-xl sm:rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    quizDeck === 'jee_adv'
+                      ? 'bg-[#7C5CFF] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  JEE Inorganic PDF Bank ({JEE_INORGANIC_QUIZ_CHAPTERS.length} Ch · {JEE_INORGANIC_BANK.length} Qs)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuizDeck('exceptions_rapid')}
+                  className={`px-3 py-1.5 rounded-xl sm:rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    quizDeck === 'exceptions_rapid'
+                      ? 'bg-[#7C5CFF] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Rapid Exceptions Drill (12)
+                </button>
               </div>
+            </div>
+
+            {quizDeck === 'jee_adv' ? (
+              <JeeChapterQuizStudio
+                subject="inorganic"
+                title="JEE Inorganic Chapterwise & Selected-Chapters Quiz"
+                subtitle="Extracted from Arjuna Class XI & Lakshya Class XII Topper’s Booklets — sorted chapterwise with Mains/Adv & Trick/Exception tags and 5-layer concept-gap pellets."
+                chapters={JEE_INORGANIC_QUIZ_CHAPTERS}
+                questions={JEE_INORGANIC_BANK}
+                storageKey="stereolab_inorganic_pdf_quiz_v1"
+                initialChapterId={requestedQuizChapterId}
+                onConsumeInitialChapterId={() => setRequestedQuizChapterId(null)}
+              />
+            ) : (
+              <section className="max-w-3xl mx-auto ios-card p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
+                  <div>
+                    <p className="font-mono-tabular text-xs font-semibold text-[#6D4AFF] dark:text-[#38BDF8]">
+                      Question {quizIndex + 1} of {JEE_INORGANIC_QUIZ.length} · {currentQuestion.difficulty} · {currentQuestion.topic}
+                    </p>
+                    <h2 className="font-display text-lg font-bold text-[var(--text-primary)] mt-1">
+                      JEE Inorganic Exceptions Rapid-Fire Drill
+                    </h2>
+                  </div>
 
               <div className="flex items-center gap-3">
                 <div className="text-right font-mono-tabular text-xs">
@@ -848,7 +940,9 @@ export const InorganicWorkspace: React.FC = () => {
                 </div>
               </div>
             )}
-          </section>
+              </section>
+            )}
+          </div>
         )}
       </div>
     </div>
