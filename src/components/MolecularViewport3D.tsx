@@ -10,6 +10,7 @@ import {
   projectScreenTapToDeskPlane,
   type ArOrbitalMode,
 } from '../chemistry/arProjection';
+import { sampleBalloonOrbitalProfile } from '../chemistry/orbitalProfile';
 
 export type MolecularRenderStyle = 'ball-and-stick' | 'bond-line' | 'space-filling';
 
@@ -36,6 +37,7 @@ export interface MolecularViewport3DProps {
   viewPlane?: ViewPlanePreset;
   resetTrigger?: number;
   showOrbitals?: boolean;
+  orbitalMode?: ArOrbitalMode;
   showHybridPlanes?: boolean;
   showChiral?: boolean;
   showSymmetry?: boolean;
@@ -118,18 +120,19 @@ function detectSoftwareGl(): boolean {
 }
 
 /**
- * Smooth teardrop wave-function lobe profile using LatheGeometry for authentic p / pi / sp3 orbitals.
+ * Sculptural, minimal elongated-balloon LatheGeometry with a rounded hemispherical dome crown
+ * and smooth tapered nucleus pinch — zero pointed flame-like tips.
  */
-function createOrbitalLobeGeometry(length: number, maxRadius: number): THREE.LatheGeometry {
-  const points: THREE.Vector2[] = [];
-  const steps = 18;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const y = t * length;
-    const r = Math.sin(Math.PI * t) * Math.pow(t, 0.36) * maxRadius;
-    points.push(new THREE.Vector2(Math.max(0.001, r), y));
-  }
-  return new THREE.LatheGeometry(points, 22);
+function createBalloonOrbitalGeometry(
+  length: number,
+  maxRadius: number,
+  radialSegments = 32,
+): THREE.LatheGeometry {
+  const profile = sampleBalloonOrbitalProfile(length, maxRadius, 28);
+  const points = profile.map((p) => new THREE.Vector2(p.radius, p.y));
+  const geo = new THREE.LatheGeometry(points, radialSegments);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**
@@ -245,6 +248,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
   viewPlane = 'FREE',
   resetTrigger = 0,
   showOrbitals = true,
+  orbitalMode,
   showHybridPlanes = false,
   showChiral = true,
   showSymmetry = false,
@@ -271,6 +275,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     renderStyle,
     selectedAtomId,
     showOrbitals,
+    orbitalMode,
     showHybridPlanes,
     showChiral,
     showSymmetry,
@@ -284,6 +289,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     renderStyle,
     selectedAtomId,
     showOrbitals,
+    orbitalMode,
     showHybridPlanes,
     showChiral,
     showSymmetry,
@@ -578,13 +584,8 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     const wedgeGeo = new THREE.CylinderGeometry(0.165, 0.048, 1, 14);
     const collarGeo = new THREE.TorusGeometry(0.095, 0.015, 8, 20);
     collarGeo.rotateX(Math.PI / 2);
-    const orbitalOuterGeo = createOrbitalLobeGeometry(1.22, 0.38);
-    const orbitalCoreGeo = createOrbitalLobeGeometry(0.86, 0.21);
-    const orbitalBellyRingGeo = new THREE.TorusGeometry(0.31, 0.012, 8, 28);
-    orbitalBellyRingGeo.rotateX(Math.PI / 2);
-    const orbitalNodeRingGeo = new THREE.TorusGeometry(0.24, 0.01, 8, 24);
-    orbitalNodeRingGeo.rotateX(Math.PI / 2);
-    const sp3LobeGeo = createOrbitalLobeGeometry(0.76, 0.2);
+    const pBalloonGeo = createBalloonOrbitalGeometry(1.36, 0.44, isSoftwareGl ? 24 : 36);
+    const hybridBalloonGeo = createBalloonOrbitalGeometry(0.98, 0.27, isSoftwareGl ? 22 : 32);
     const haloRingGeo = new THREE.TorusGeometry(0.68, 0.042, 12, 34);
     const chiralRingGeo = new THREE.TorusGeometry(0.58, 0.032, 10, 32);
 
@@ -593,11 +594,8 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
       cylGeo,
       wedgeGeo,
       collarGeo,
-      orbitalOuterGeo,
-      orbitalCoreGeo,
-      orbitalBellyRingGeo,
-      orbitalNodeRingGeo,
-      sp3LobeGeo,
+      pBalloonGeo,
+      hybridBalloonGeo,
       haloRingGeo,
       chiralRingGeo,
     ]);
@@ -1213,182 +1211,114 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
         }
       }
 
-      // 3. High-Tech Volumetric Multi-Shell 3D Orbitals (p/pi lobes + quantum meridian rings + directional sp3/sp2/sp hybrid atomic lobes)
-      const effectiveOrbitalMode: ArOrbitalMode = opts.orbitalMode ?? (opts.showOrbitals ? 'all' : 'off');
-      if (opts.showOrbitals && effectiveOrbitalMode !== 'off' && !opts.isMirrorClone && !isSpaceFilling) {
+      // 3. Minimal Modular Blown-Glass Balloon Orbitals (clean single-shell satin-glass p/pi & sp3/sp2/sp lobes)
+      const effectiveOrbitalMode: ArOrbitalMode =
+        opts.orbitalMode ?? (opts.showOrbitals ? 'pi' : 'off');
+      if (
+        opts.showOrbitals &&
+        effectiveOrbitalMode !== 'off' &&
+        !opts.isMirrorClone &&
+        !isSpaceFilling
+      ) {
         const showPiLobes = effectiveOrbitalMode === 'all' || effectiveOrbitalMode === 'pi';
-        const showHybridLobes = effectiveOrbitalMode === 'all' || effectiveOrbitalMode === 'hybrid';
-        const hybridEmphasis = effectiveOrbitalMode === 'hybrid' || Boolean(opts.arBoostHybrid);
+        const showHybridLobes =
+          effectiveOrbitalMode === 'all' || effectiveOrbitalMode === 'hybrid';
+        const hybridFocus = effectiveOrbitalMode === 'hybrid';
 
-        const posOuterMat = new THREE.MeshPhysicalMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.35,
-          roughness: 0.12,
-          metalness: 0.05,
-          clearcoat: 0.85,
-          transparent: true,
-          opacity: 0.27,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const posCoreMat = new THREE.MeshBasicMaterial({
-          color: 0x7dd3fc,
-          transparent: true,
-          opacity: 0.42,
-          depthWrite: false,
-        });
-        const negOuterMat = new THREE.MeshPhysicalMaterial({
-          color: 0xa78bfa,
-          emissive: 0x6d28d9,
-          emissiveIntensity: 0.35,
-          roughness: 0.12,
-          metalness: 0.05,
-          clearcoat: 0.85,
-          transparent: true,
-          opacity: 0.27,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const negCoreMat = new THREE.MeshBasicMaterial({
-          color: 0xc4b5fd,
-          transparent: true,
-          opacity: 0.4,
-          depthWrite: false,
-        });
-        const posRingMat = new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
-          transparent: true,
-          opacity: 0.55,
-          depthWrite: false,
-        });
-        const negRingMat = new THREE.MeshBasicMaterial({
-          color: 0xa78bfa,
-          transparent: true,
-          opacity: 0.55,
-          depthWrite: false,
-        });
-        const nodeRingMat = new THREE.MeshBasicMaterial({
-          color: 0xe2e8f0,
-          transparent: true,
-          opacity: 0.45,
-          depthWrite: false,
-        });
-        const sp3LobeMat = new THREE.MeshPhysicalMaterial({
-          color: 0x38bdf8,
-          emissive: 0x0284c7,
-          emissiveIntensity: hybridEmphasis ? 0.44 : 0.25,
-          roughness: 0.14,
-          metalness: 0.05,
-          clearcoat: 0.7,
-          transparent: true,
-          opacity: hybridEmphasis ? 0.34 : 0.2,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const sp2HybridLobeMat = new THREE.MeshPhysicalMaterial({
-          color: 0x34d399,
-          emissive: 0x059669,
-          emissiveIntensity: 0.46,
-          roughness: 0.14,
-          metalness: 0.05,
-          clearcoat: 0.7,
-          transparent: true,
-          opacity: hybridEmphasis ? 0.36 : 0.22,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const spHybridLobeMat = new THREE.MeshPhysicalMaterial({
-          color: 0xfbbf24,
-          emissive: 0xd97706,
-          emissiveIntensity: 0.46,
-          roughness: 0.14,
-          metalness: 0.05,
-          clearcoat: 0.7,
-          transparent: true,
-          opacity: hybridEmphasis ? 0.36 : 0.22,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
+        const makeBalloonMaterial = (
+          colorHex: number,
+          emissiveHex: number,
+          sheenHex: number,
+          opacity: number,
+        ) =>
+          new THREE.MeshPhysicalMaterial({
+            color: colorHex,
+            emissive: emissiveHex,
+            emissiveIntensity: 0.22,
+            roughness: 0.16,
+            metalness: 0.02,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            sheen: 0.95,
+            sheenRoughness: 0.2,
+            sheenColor: new THREE.Color(sheenHex),
+            transparent: true,
+            opacity,
+            depthWrite: false,
+            side: THREE.FrontSide,
+          });
 
-        const addHybridSigmaLobes = (
+        const posBalloonMat = makeBalloonMaterial(0x38bdf8, 0x0284c7, 0xe0f2fe, 0.48);
+        const negBalloonMat = makeBalloonMaterial(0x818cf8, 0x4f46e5, 0xede9fe, 0.48);
+        const sp3BalloonMat = makeBalloonMaterial(
+          0x38bdf8,
+          0x0284c7,
+          0xbae6fd,
+          hybridFocus ? 0.42 : 0.3,
+        );
+        const sp2BalloonMat = makeBalloonMaterial(
+          0x34d399,
+          0x059669,
+          0xd1fae5,
+          hybridFocus ? 0.44 : 0.32,
+        );
+        const spBalloonMat = makeBalloonMaterial(
+          0xfbbf24,
+          0xd97706,
+          0xfef3c7,
+          hybridFocus ? 0.44 : 0.32,
+        );
+
+        const addHybridBalloons = (
           origin: THREE.Vector3,
           neighbors: Atom3D[],
           mat: THREE.Material,
           scaleFactor: number,
-          withMinorTail: boolean,
+          withRearBulb: boolean,
         ) => {
           for (const nb of neighbors) {
             const dir = new THREE.Vector3(nb.x - origin.x, nb.y - origin.y, nb.z - origin.z);
             if (dir.lengthSq() < 1e-4) continue;
             dir.normalize();
-            // Major directional hybrid orbital lobe (wider bulb so it wraps outside the sigma bond)
-            const lobe = new THREE.Mesh(sp3LobeGeo, mat);
-            lobe.position.copy(origin);
-            lobe.quaternion.setFromUnitVectors(_vUp, dir);
-            lobe.scale.set(
-              scaleFactor * (withMinorTail ? 1.48 : 1.15),
-              scaleFactor * (withMinorTail ? 1.24 : 1.05),
-              scaleFactor * (withMinorTail ? 1.48 : 1.15),
-            );
-            lobe.renderOrder = 5;
-            subGroup.add(lobe);
 
-            // Authentic quantum minor back-lobe (characteristic asymmetric hybrid orbital silhouette)
-            if (withMinorTail) {
-              const tail = new THREE.Mesh(sp3LobeGeo, mat);
-              tail.position.copy(origin);
-              tail.quaternion.setFromUnitVectors(_vUp, dir.clone().negate());
-              tail.scale.set(scaleFactor * 0.56, scaleFactor * 0.48, scaleFactor * 0.56);
-              tail.renderOrder = 4;
-              subGroup.add(tail);
+            const major = new THREE.Mesh(hybridBalloonGeo, mat);
+            major.position.copy(origin).addScaledVector(dir, 0.05);
+            major.quaternion.setFromUnitVectors(_vUp, dir);
+            major.scale.set(
+              scaleFactor * (withRearBulb ? 1.18 : 1.0),
+              scaleFactor * (withRearBulb ? 1.08 : 0.98),
+              scaleFactor * (withRearBulb ? 1.18 : 1.0),
+            );
+            major.renderOrder = 5;
+            subGroup.add(major);
+
+            if (withRearBulb) {
+              const minor = new THREE.Mesh(hybridBalloonGeo, mat);
+              minor.position.copy(origin).addScaledVector(dir, -0.04);
+              minor.quaternion.setFromUnitVectors(_vUp, dir.clone().negate());
+              minor.scale.setScalar(scaleFactor * 0.38);
+              minor.renderOrder = 4;
+              subGroup.add(minor);
             }
           }
         };
 
-        const addQuantumDumbbell = (origin: THREE.Vector3, axisDir: THREE.Vector3) => {
+        const addBalloonDumbbell = (origin: THREE.Vector3, axisDir: THREE.Vector3) => {
           const dir = axisDir.clone().normalize();
           const negDir = dir.clone().negate();
 
-          // Positive phase lobe (+ψ): outer glass shell + inner glowing core + contour belly ring
-          const posOuter = new THREE.Mesh(orbitalOuterGeo, posOuterMat);
-          posOuter.position.copy(origin);
-          posOuter.quaternion.setFromUnitVectors(_vUp, dir);
-          posOuter.renderOrder = 6;
+          // Twin opposing blown-glass balloons meeting cleanly at the nucleus nodal plane
+          const posLobe = new THREE.Mesh(pBalloonGeo, posBalloonMat);
+          posLobe.position.copy(origin).addScaledVector(dir, 0.06);
+          posLobe.quaternion.setFromUnitVectors(_vUp, dir);
+          posLobe.renderOrder = 6;
 
-          const posCore = new THREE.Mesh(orbitalCoreGeo, posCoreMat);
-          posCore.position.copy(origin).addScaledVector(dir, 0.12);
-          posCore.quaternion.setFromUnitVectors(_vUp, dir);
-          posCore.renderOrder = 5;
+          const negLobe = new THREE.Mesh(pBalloonGeo, negBalloonMat);
+          negLobe.position.copy(origin).addScaledVector(negDir, 0.06);
+          negLobe.quaternion.setFromUnitVectors(_vUp, negDir);
+          negLobe.renderOrder = 6;
 
-          const posBelly = new THREE.Mesh(orbitalBellyRingGeo, posRingMat);
-          posBelly.position.copy(origin).addScaledVector(dir, 0.72);
-          posBelly.quaternion.setFromUnitVectors(_vUp, dir);
-          posBelly.renderOrder = 7;
-
-          // Negative phase lobe (-ψ)
-          const negOuter = new THREE.Mesh(orbitalOuterGeo, negOuterMat);
-          negOuter.position.copy(origin);
-          negOuter.quaternion.setFromUnitVectors(_vUp, negDir);
-          negOuter.renderOrder = 6;
-
-          const negCore = new THREE.Mesh(orbitalCoreGeo, negCoreMat);
-          negCore.position.copy(origin).addScaledVector(negDir, 0.12);
-          negCore.quaternion.setFromUnitVectors(_vUp, negDir);
-          negCore.renderOrder = 5;
-
-          const negBelly = new THREE.Mesh(orbitalBellyRingGeo, negRingMat);
-          negBelly.position.copy(origin).addScaledVector(negDir, 0.72);
-          negBelly.quaternion.setFromUnitVectors(_vUp, negDir);
-          negBelly.renderOrder = 7;
-
-          // Nodal plane ring at nucleus
-          const nodeRing = new THREE.Mesh(orbitalNodeRingGeo, nodeRingMat);
-          nodeRing.position.copy(origin);
-          nodeRing.quaternion.setFromUnitVectors(_vUp, dir);
-          nodeRing.renderOrder = 7;
-
-          subGroup.add(posOuter, posCore, posBelly, negOuter, negCore, negBelly, nodeRing);
+          subGroup.add(posLobe, negLobe);
         };
 
         for (const atom of visibleAtoms) {
@@ -1426,16 +1356,10 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
                   Math.abs(v1.z) < 0.8 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
                 normal = new THREE.Vector3().crossVectors(v1, ref).normalize();
               }
-              addQuantumDumbbell(origin, normal);
+              addBalloonDumbbell(origin, normal);
             }
-            if (showHybridLobes && hybridEmphasis && !isBondLine) {
-              addHybridSigmaLobes(
-                origin,
-                adjAtoms,
-                sp2HybridLobeMat,
-                1.08,
-                effectiveOrbitalMode === 'hybrid',
-              );
+            if (showHybridLobes && !isBondLine) {
+              addHybridBalloons(origin, adjAtoms, sp2BalloonMat, 1.04, hybridFocus);
             }
           } else if (atom.hybridization === 'SP' && adjAtoms.length >= 1) {
             if (showPiLobes) {
@@ -1447,36 +1371,24 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
               const ref = Math.abs(bondAxis.y) < 0.85 ? _vUp : new THREE.Vector3(1, 0, 0);
               const perp1 = new THREE.Vector3().crossVectors(bondAxis, ref).normalize();
               const perp2 = new THREE.Vector3().crossVectors(bondAxis, perp1).normalize();
-              addQuantumDumbbell(origin, perp1);
-              addQuantumDumbbell(origin, perp2);
+              addBalloonDumbbell(origin, perp1);
+              addBalloonDumbbell(origin, perp2);
             }
-            if (showHybridLobes && hybridEmphasis && !isBondLine) {
-              addHybridSigmaLobes(
-                origin,
-                adjAtoms,
-                spHybridLobeMat,
-                1.12,
-                effectiveOrbitalMode === 'hybrid',
-              );
+            if (showHybridLobes && !isBondLine) {
+              addHybridBalloons(origin, adjAtoms, spBalloonMat, 1.08, hybridFocus);
             }
           } else if (
             showHybridLobes &&
             !isBondLine &&
             atom.hybridization === 'SP3' &&
-            (atom.element === 'C' || hybridEmphasis) &&
+            (atom.element === 'C' || hybridFocus || opts.arBoostHybrid) &&
             (atom.id === opts.selectedId ||
               atom.chiralLabel ||
-              hybridEmphasis ||
+              hybridFocus ||
+              opts.arBoostHybrid ||
               mol.atoms.length <= 12)
           ) {
-            // Directional tetrahedral sp³ hybrid lobes along actual σ-bond vectors!
-            addHybridSigmaLobes(
-              origin,
-              adjAtoms,
-              sp3LobeMat,
-              hybridEmphasis ? 1.1 : 1.0,
-              effectiveOrbitalMode === 'hybrid',
-            );
+            addHybridBalloons(origin, adjAtoms, sp3BalloonMat, 1.02, hybridFocus);
           }
         }
       }
@@ -1774,7 +1686,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
           renderStyle: style,
           selectedId: selId,
           showOrbitals: orb,
-          orbitalMode: ar?.enabled ? ar.orbitalMode : undefined,
+          orbitalMode: ar?.enabled ? ar.orbitalMode : propsRef.current.orbitalMode,
           arBoostHybrid: Boolean(ar?.enabled),
           showHybridPlanes: hybPlanes,
           showChiral: chi,
@@ -1794,7 +1706,8 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
         const r = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
         if (r > maxR) maxR = r;
       }
-      const dist = Math.min(20, Math.max(6.4, maxR * 2.95));
+      const portraitScale = camera.aspect < 1 ? 1 / Math.max(0.68, camera.aspect) : 1;
+      const dist = Math.min(24, Math.max(6.4, maxR * 2.95) * portraitScale);
 
       if (ar?.enabled) {
         const rig = computeArCameraRig(ar.deskTiltDeg, dist * 1.4, ar.elevation * 0.72);
@@ -1966,6 +1879,7 @@ export const MolecularViewport3D: React.FC<MolecularViewport3DProps> = ({
     renderStyle,
     selectedAtomId,
     showOrbitals,
+    orbitalMode,
     showHybridPlanes,
     showChiral,
     showSymmetry,

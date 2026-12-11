@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { sampleBalloonOrbitalProfile } from '../chemistry/orbitalProfile';
 import {
   computeOverlapState,
   getEffectivePhasePattern,
@@ -47,18 +48,14 @@ function detectSoftwareGl(): boolean {
 }
 
 /**
- * Smooth teardrop LatheGeometry orbital lobe extending from y=0 (nucleus) to y=length.
+ * Smooth rounded elongated-balloon LatheGeometry orbital lobe extending from y=0 (nucleus) to y=length.
  */
 function createTeardropLobeGeometry(length: number, maxRadius: number): THREE.LatheGeometry {
-  const points: THREE.Vector2[] = [];
-  const steps = 20;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const y = t * length;
-    const r = Math.pow(Math.sin(Math.PI * t), 0.72) * Math.pow(Math.max(0.0001, t), 0.42) * maxRadius;
-    points.push(new THREE.Vector2(Math.max(0.002, r), y));
-  }
-  return new THREE.LatheGeometry(points, 24);
+  const profile = sampleBalloonOrbitalProfile(length, maxRadius, 28);
+  const points = profile.map((p) => new THREE.Vector2(p.radius, p.y));
+  const geo = new THREE.LatheGeometry(points, 32);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**

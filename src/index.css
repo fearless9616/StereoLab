@@ -6,49 +6,69 @@
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-obsidian: #090A14;
-  --color-navy: #111322;
-  --color-carbon: #171A2C;
-  --color-hud: #1E233B;
-  --color-border-subtle: #2A3050;
-  --color-ios-indigo: #7C5CFF;
-  --color-ios-violet: #A78BFA;
+  --color-obsidian: #070A12;
+  --color-navy: #0E1322;
+  --color-carbon: #151C30;
+  --color-hud: #1B243D;
+  --color-border-subtle: #26314E;
+  --color-ios-indigo: #2563EB;
+  --color-ios-violet: #60A5FA;
   --color-cyan-glow: #38BDF8;
   --color-cyan-dim: #0EA5E9;
-  --color-violet-lobe: #A78BFA;
-  --color-violet-deep: #7C3AED;
+  --color-violet-lobe: #818CF8;
+  --color-violet-deep: #4F46E5;
   --color-emerald-stereo: #34D399;
-  --color-amber-chiral: #FBBF24;
+  --color-amber-chiral: #F59E0B;
   --color-coral-alert: #FB7185;
   --color-teal-sigma: #2DD4BF;
 }
 
 :root {
-  --bg-canvas: #F4F6FB;
+  --bg-canvas: #F5F7FA;
   --bg-surface: #FFFFFF;
-  --bg-surface-muted: #ECEFF7;
-  --bg-glass: rgba(255, 255, 255, 0.84);
+  --bg-surface-muted: #EDF1F7;
+  --bg-elevated: #E2E8F0;
+  --bg-glass: rgba(255, 255, 255, 0.90);
   --border-hairline: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
   --text-primary: #0F172A;
   --text-secondary: #475569;
   --text-muted: #64748B;
-  --accent-primary: #6D4AFF;
+  --accent-primary: #0F52BA;
+  --accent-primary-hover: #0C4399;
   --accent-secondary: #0284C7;
-  --card-shadow: 0 10px 30px -14px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --accent-soft: rgba(15, 82, 186, 0.10);
+  --accent-contrast: #FFFFFF;
+  --highlight-warm: #D97706;
+  --glow-a: rgba(15, 82, 186, 0.07);
+  --glow-b: rgba(2, 132, 199, 0.06);
+  --stage-from: #0E172A;
+  --stage-to: #070C18;
+  --card-shadow: 0 10px 28px -16px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
 .dark {
-  --bg-canvas: #090A14;
-  --bg-surface: #121424;
-  --bg-surface-muted: #1A1D33;
-  --bg-glass: rgba(18, 20, 36, 0.82);
-  --border-hairline: rgba(255, 255, 255, 0.085);
+  --bg-canvas: #070A12;
+  --bg-surface: #0E1322;
+  --bg-surface-muted: #151C30;
+  --bg-elevated: #1B243D;
+  --bg-glass: rgba(14, 19, 34, 0.88);
+  --border-hairline: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.26);
   --text-primary: #F8FAFC;
-  --text-secondary: #A6B1CC;
-  --text-muted: #6E7A99;
-  --accent-primary: #8165FF;
+  --text-secondary: #A7B5CC;
+  --text-muted: #70829F;
+  --accent-primary: #2563EB;
+  --accent-primary-hover: #1D4ED8;
   --accent-secondary: #38BDF8;
-  --card-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --accent-soft: rgba(37, 99, 235, 0.16);
+  --accent-contrast: #FFFFFF;
+  --highlight-warm: #F59E0B;
+  --glow-a: rgba(37, 99, 235, 0.16);
+  --glow-b: rgba(56, 189, 248, 0.12);
+  --stage-from: #0E1529;
+  --stage-to: #060912;
+  --card-shadow: 0 14px 36px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 @layer base {
@@ -56,6 +76,10 @@
   body,
   #root {
     height: 100%;
+    height: 100dvh;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--font-sans);
@@ -90,46 +114,63 @@
   display: none;
 }
 
-/* iOS-inspired sculptural surfaces */
+/* Precision architectural studio cards (single-elevation hairline surfaces) */
 .ios-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   box-shadow: var(--card-shadow);
-  border-radius: 22px;
+  border-radius: 18px;
 }
 
 .ios-glass {
   background-color: var(--bg-glass);
   border: 1px solid var(--border-hairline);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .ios-ambient-glow {
   background: radial-gradient(
-      620px circle at 12% 0%,
-      rgba(124, 92, 255, 0.16),
-      transparent 55%
+      700px circle at 10% -4%,
+      var(--glow-a),
+      transparent 56%
     ),
     radial-gradient(
-      520px circle at 88% 12%,
-      rgba(56, 189, 248, 0.11),
-      transparent 55%
+      560px circle at 92% 8%,
+      var(--glow-b),
+      transparent 54%
     );
 }
 
 .ios-hero-glow {
   background: radial-gradient(
-      500px circle at 85% 95%,
-      rgba(124, 92, 255, 0.38),
+      540px circle at 84% 92%,
+      var(--glow-a),
       transparent 60%
     ),
     radial-gradient(
-      420px circle at 10% 10%,
-      rgba(56, 189, 248, 0.18),
-      transparent 55%
+      440px circle at 12% 10%,
+      var(--glow-b),
+      transparent 56%
     ),
-    linear-gradient(145deg, #111326 0%, #0A0B16 100%);
+    linear-gradient(155deg, var(--stage-from) 0%, var(--stage-to) 100%);
+}
+
+/* Primary theme CTA button utility */
+.studio-btn-primary {
+  background-color: var(--accent-primary);
+  color: var(--accent-contrast);
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.studio-btn-primary:hover {
+  background-color: var(--accent-primary-hover);
+}
+
+.studio-btn-primary:active {
+  transform: scale(0.985);
 }
 
 /* Smooth precision scrollbars */
@@ -148,7 +189,7 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(124, 92, 255, 0.55);
+  background: var(--accent-primary);
 }
 
 /* Official Google Sign-In Material Button Styling */
@@ -156,12 +197,12 @@
   -moz-user-select: none;
   -webkit-user-select: none;
   -ms-user-select: none;
-  background-color: #16192C;
+  background-color: var(--bg-surface-muted);
   background-image: none;
-  border: 1px solid rgba(124, 92, 255, 0.55);
+  border: 1px solid var(--border-strong);
   border-radius: 9999px;
   box-sizing: border-box;
-  color: #F8FAFC;
+  color: var(--text-primary);
   cursor: pointer;
   font-family: var(--font-sans);
   font-size: 13px;
@@ -182,8 +223,8 @@
 }
 
 .gsi-material-button:hover {
-  background-color: #1E223B;
-  box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.24);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .gsi-material-button:active {
@@ -191,7 +232,7 @@
 }
 
 .gsi-material-button:focus-visible {
-  outline: 2px solid #8165FF;
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 

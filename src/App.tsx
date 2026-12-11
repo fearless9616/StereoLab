@@ -8,18 +8,20 @@ import {
   HardDrive,
   Home,
   Layers,
-  Moon,
   ScanLine,
   ShieldCheck,
-  Sun,
 } from 'lucide-react';
 import type {
   AppModule,
   Molecule3D,
   QuizStats,
   SavedScanRecord,
-  ThemeMode,
 } from './types/chemistry';
+import {
+  applyStudioThemeToElement,
+  resolveStudioTheme,
+  type StudioThemeId,
+} from './theme/studioThemes';
 import { LACTIC_ACID_R } from './chemistry/presets';
 import {
   signInWithGoogle,
@@ -48,6 +50,8 @@ import { InorganicWorkspace, type InorganicSubTab } from './components/Inorganic
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { ToolkitWorkspace, type ToolkitToolId } from './components/ToolkitWorkspace';
 import { SettingsAuthModal } from './components/SettingsAuthModal';
+import { BrandLogo } from './components/BrandLogo';
+import { ThemeSwitcherPopover } from './components/ThemeSwitcherPopover';
 
 const THEME_STORAGE_KEY = 'stereolab_theme_mode';
 const MASTERED_TOPICS_KEY = 'stereolab_mastered_topics_v1';
@@ -97,12 +101,12 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'home', label: 'Studio', shortLabel: 'Home', icon: Home },
-  { id: 'lab', label: '3D Lab', shortLabel: '3D Lab', icon: Atom },
-  { id: 'isomers', label: 'Isomers', shortLabel: 'Isomers', icon: FlaskConical },
-  { id: 'syllabus', label: 'Organic', shortLabel: 'Organic', icon: GraduationCap },
-  { id: 'inorganic', label: 'Inorganic', shortLabel: 'Inorganic', icon: Layers },
+  { id: 'lab', label: '3D Lab', shortLabel: 'Lab', icon: Atom },
+  { id: 'isomers', label: 'Isomers', shortLabel: 'Isomer', icon: FlaskConical },
+  { id: 'syllabus', label: 'Organic', shortLabel: 'Org', icon: GraduationCap },
+  { id: 'inorganic', label: 'Inorganic', shortLabel: 'Inorg', icon: Layers },
   { id: 'scan', label: 'AI Scan', shortLabel: 'Scan', icon: ScanLine },
-  { id: 'toolkit', label: 'Toolkit', shortLabel: 'Toolkit', icon: BookOpen },
+  { id: 'toolkit', label: 'Toolkit', shortLabel: 'Tools', icon: BookOpen },
 ];
 
 function readLocalStringArray(key: string): string[] {
@@ -118,25 +122,25 @@ function readLocalStringArray(key: string): string[] {
 
 export default function App() {
   const [activeModule, setActiveModule] = useState<AppModule>('home');
-  const [theme, setTheme] = useState<ThemeMode>(() => {
+  const [themeId, setThemeId] = useState<StudioThemeId>(() => {
     try {
       const stored = localStorage.getItem(THEME_STORAGE_KEY);
-      if (stored === 'light' || stored === 'dark') return stored;
+      return resolveStudioTheme(stored).id;
     } catch {
-      // default dark
+      return resolveStudioTheme(null).id;
     }
-    return 'dark';
   });
+  const activeTheme = resolveStudioTheme(themeId);
 
-  // Synchronize Tailwind `.dark` class on <html>
+  // Synchronize Tailwind `.dark` class, `data-theme`, and semantic CSS variables on <html>
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    applyStudioThemeToElement(document.documentElement, activeTheme);
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
+      localStorage.setItem(THEME_STORAGE_KEY, activeTheme.id);
     } catch {
       // ignore storage errors
     }
-  }, [theme]);
+  }, [activeTheme]);
 
   // Active 3D Lab molecule + Undo/Redo history stack
   const [history, setHistory] = useState<Molecule3D[]>([LACTIC_ACID_R]);
@@ -329,32 +333,28 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <div className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-        {/* Sleek Top Navigation Bar (Responsive across Mobile, Tablet >= 768px & Laptop/Desktop) */}
-        <header className="shrink-0 h-14 md:h-15 px-3 sm:px-5 lg:px-6 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-2.5 z-30">
-          {/* Brand */}
+      <div className="h-[100dvh] w-full max-w-full overflow-hidden flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        {/* Architectural Top Navigation Bar */}
+        <header className="shrink-0 h-14 sm:h-15 px-3 sm:px-5 lg:px-6 bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 sm:gap-4 lg:gap-8 relative z-50 w-full max-w-full">
+          {/* Zone 1: Brand Lockup (Single-Line Wordmark + Ultra-HD Benzene Emblem) */}
           <button
             type="button"
             onClick={() => setActiveModule('home')}
-            className="flex items-center gap-2 text-left shrink-0 group cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 text-left min-w-0 shrink group cursor-pointer"
           >
-            <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl md:rounded-2xl bg-gradient-to-br from-[#7C5CFF] to-[#38BDF8] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
-              <Atom className="w-4 h-4 md:w-5 md:h-5 text-white" />
-            </div>
-            <div className="leading-tight">
-              <span className="font-display text-sm md:text-base font-bold tracking-tight text-[var(--text-primary)] block whitespace-nowrap">
-                StereoLab 3D
-              </span>
-              <span className="hidden xl:block text-[10px] font-medium text-[var(--text-muted)] whitespace-nowrap">
-                JEE Chemistry Studio
-              </span>
-            </div>
+            <BrandLogo
+              size="md"
+              className="group-hover:scale-[1.04] transition-transform duration-150"
+            />
+            <span className="font-display text-[15px] sm:text-base font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap truncate">
+              StereoLab 3D
+            </span>
           </button>
 
-          {/* Tablet & Desktop Centered Segmented Pill Navigation (>= 768px) */}
+          {/* Zone 2: Clean Single-Line Studio Navigation (>= 768px) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] shrink-0"
+            className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] shrink-0"
           >
             {NAV_ITEMS.map(({ id, label, shortLabel, icon: Icon }) => {
               const active = activeModule === id;
@@ -362,10 +362,19 @@ export default function App() {
                 <button
                   key={id}
                   type="button"
+                  data-testid={`nav-${id}`}
                   onClick={() => setActiveModule(id)}
-                  className={`px-2 lg:px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  style={
                     active
-                      ? 'bg-[#7C5CFF] text-white shadow-sm'
+                      ? {
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-contrast)',
+                        }
+                      : undefined
+                  }
+                  className={`px-2.5 lg:px-3 py-1.5 rounded-lg text-[11px] lg:text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -377,32 +386,28 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Controls: Dual-Theme Switcher + Account / Backup */}
+          {/* Zone 3: Theme Studio Switcher + Account */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              aria-label={theme === 'dark' ? 'Switch to Daylight theme' : 'Switch to Dark Lab theme'}
-              title={theme === 'dark' ? 'Switch to Daylight Mode' : 'Switch to Dark Lab Mode'}
-              className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] hover:border-[#7C5CFF] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors shrink-0 cursor-pointer"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#6D4AFF]" />}
-            </button>
+            <ThemeSwitcherPopover
+              activeTheme={activeTheme}
+              onSelectTheme={setThemeId}
+            />
 
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="h-8 md:h-9 px-2.5 sm:px-3.5 rounded-full bg-[var(--bg-surface-muted)] hover:border-[#7C5CFF] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label={user ? 'Account settings' : 'Account & Backup'}
+              className="h-9 px-2.5 sm:px-3 rounded-xl bg-[var(--bg-surface-muted)] hover:border-[var(--accent-primary)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {user ? (
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500 dark:text-[#34D399]" />
               ) : (
-                <HardDrive className="w-3.5 h-3.5 shrink-0 text-[#7C5CFF]" />
+                <HardDrive
+                  className="w-3.5 h-3.5 shrink-0"
+                  style={{ color: 'var(--accent-primary)' }}
+                />
               )}
-              <span className="hidden lg:inline">
-                {user ? user.displayName?.split(' ')[0] || 'Account' : 'Account & Backup'}
-              </span>
-              <span className="lg:hidden">
+              <span className="hidden sm:inline">
                 {user ? user.displayName?.split(' ')[0] || 'Account' : 'Account'}
               </span>
             </button>
@@ -415,6 +420,8 @@ export default function App() {
             <HomeWorkspace
               userName={user?.displayName}
               activeMolecule={activeMolecule}
+              activeTheme={activeTheme}
+              onSelectTheme={setThemeId}
               savedMolecules={savedMolecules}
               savedScans={savedScans}
               quizStats={quizStats}
@@ -516,7 +523,7 @@ export default function App() {
         {/* Mobile Bottom Dock (< 768px only) */}
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden shrink-0 h-15 px-1 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] grid grid-cols-7 items-center"
+          className="md:hidden shrink-0 w-full max-w-full min-h-[58px] px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] grid grid-cols-7 items-center"
         >
           {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
             const active = activeModule === id;
@@ -524,15 +531,22 @@ export default function App() {
               <button
                 key={id}
                 type="button"
+                data-testid={`mobile-nav-${id}`}
                 onClick={() => setActiveModule(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl text-[9.5px] font-semibold transition-colors whitespace-nowrap ${
+                style={
                   active
-                    ? 'text-[#6D4AFF] dark:text-[#A78BFA] bg-[#7C5CFF]/12'
-                    : 'text-[var(--text-secondary)]'
+                    ? {
+                        color: 'var(--accent-primary)',
+                        backgroundColor: 'var(--accent-soft)',
+                      }
+                    : undefined
+                }
+                className={`min-w-0 w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-lg text-[10px] font-semibold transition-colors whitespace-nowrap overflow-hidden ${
+                  active ? '' : 'text-[var(--text-secondary)]'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="leading-none">{shortLabel}</span>
+                <span className="leading-[1.25] truncate max-w-full">{shortLabel}</span>
               </button>
             );
           })}

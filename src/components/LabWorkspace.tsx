@@ -62,6 +62,7 @@ import {
   TRANS_2_BUTENE,
 } from '../chemistry/presets';
 import { analyzeCondensedFormula } from '../chemistry/condensedFormula';
+import type { ArOrbitalMode } from '../chemistry/arProjection';
 import { postJsonApi } from '../services/api';
 import {
   MolecularViewport3D,
@@ -109,7 +110,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const [selectedAtomId, setSelectedAtomId] = useState<number | null>(null);
   const [viewPlane, setViewPlane] = useState<ViewPlanePreset>('FREE');
   const [resetTrigger, setResetTrigger] = useState(0);
-  const [showOrbitals, setShowOrbitals] = useState(true);
+  const [orbitalMode, setOrbitalMode] = useState<ArOrbitalMode>('pi');
   const [showHybridPlanes, setShowHybridPlanes] = useState(false);
   const [showChiral, setShowChiral] = useState(true);
   const [showSymmetry, setShowSymmetry] = useState(
@@ -309,7 +310,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
 
   const handleLoadHybridDemo = (kind: 'sp3' | 'sp2-cis' | 'sp2-trans' | 'sp' | 'allene') => {
     setShowHybridPlanes(true);
-    setShowOrbitals(true);
+    setOrbitalMode(kind === 'sp3' ? 'hybrid' : 'pi');
     if (kind === 'sp3') onChangeMolecule({ ...LACTIC_ACID_R }, true);
     if (kind === 'sp2-cis') onChangeMolecule({ ...CIS_2_BUTENE }, true);
     if (kind === 'sp2-trans') onChangeMolecule({ ...TRANS_2_BUTENE }, true);
@@ -467,11 +468,11 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#050814] text-[#F1F5F9] overflow-hidden">
+    <div className="flex flex-col h-full w-full max-w-full min-w-0 min-h-0 bg-[#050814] text-[#F1F5F9] overflow-hidden">
       {/* Sleek Single-Row Lab Command Header (No double-stacked clutter) */}
-      <div className="shrink-0 px-3 sm:px-4 py-2 bg-[var(--bg-surface)] text-[var(--text-primary)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-2.5 z-20">
+      <div className="shrink-0 w-full max-w-full px-2.5 sm:px-4 py-2 bg-[var(--bg-surface)] text-[var(--text-primary)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-1.5 sm:gap-2.5 z-20 min-w-0">
         {/* Left: Preset Switcher + Clean Unboxed Identity */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <select
             aria-label="Load preset 3D molecule"
             value={
@@ -483,7 +484,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               const found = STARTER_PRESETS.find((p) => p.id === e.target.value);
               if (found) onChangeMolecule({ ...found }, true);
             }}
-            className="h-8 px-2.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[#7C5CFF] min-w-0 flex-1 sm:flex-none max-w-[205px] sm:max-w-[195px] truncate cursor-pointer"
+            className="h-8 px-2 sm:px-2.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)] min-w-0 flex-1 sm:flex-none max-w-[138px] sm:max-w-[195px] truncate cursor-pointer"
           >
             {!STARTER_PRESETS.some((p) => p.id === displayMolecule.id) && (
               <option value="custom">Custom Structure</option>
@@ -500,7 +501,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               <h1 className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
                 {aiAnalysis?.iupacName || displayMolecule.iupacName}
               </h1>
-              <span className="font-mono-tabular text-xs font-bold text-[#6D4AFF] dark:text-[#38BDF8] whitespace-nowrap shrink-0">
+              <span
+                className="font-mono-tabular text-xs font-bold whitespace-nowrap shrink-0"
+                style={{ color: 'var(--accent-secondary)' }}
+              >
                 {localStereo.formula}
               </span>
               <span className="hidden xl:inline font-mono-tabular text-[11px] text-[var(--text-muted)] whitespace-nowrap shrink-0">
@@ -540,7 +544,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             onClick={() => setArOpen(true)}
             data-testid="open-ar-desk-btn"
             aria-label="Launch Augmented Reality Desk Overlay"
-            className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#0EA5E9]/14 hover:bg-[#0EA5E9]/24 border border-[#38BDF8]/45 text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="h-8 px-2 sm:px-3 rounded-lg bg-sky-500/12 hover:bg-sky-500/20 border border-sky-500/40 text-xs font-semibold text-sky-700 dark:text-[#38BDF8] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
             <Camera className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">AR Desk</span>
@@ -551,9 +555,12 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             type="button"
             onClick={() => setChartOpen(true)}
             data-testid="open-condensed-chart-btn"
-            className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#7C5CFF]/12 hover:bg-[#7C5CFF]/22 border border-[#7C5CFF]/40 text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            className="h-8 px-2 sm:px-3 rounded-lg bg-[var(--bg-surface-muted)] hover:border-[var(--accent-primary)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
-            <TableProperties className="w-3.5 h-3.5 shrink-0" />
+            <TableProperties
+              className="w-3.5 h-3.5 shrink-0"
+              style={{ color: 'var(--accent-primary)' }}
+            />
             <span className="hidden md:inline">Condensed Chart</span>
             <span className="md:hidden">Chart</span>
           </button>
@@ -561,7 +568,8 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => void handleSave()}
-            className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            aria-label="Save molecule"
+            className="studio-btn-primary h-8 px-2 sm:px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">{savedFeedback ? 'Saved' : 'Save'}</span>
@@ -571,9 +579,18 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             type="button"
             onClick={() => setInspectorOpen((o) => !o)}
             aria-label={inspectorOpen ? 'Hide Inspector' : 'Open Inspector'}
-            className={`h-8 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            style={
               inspectorOpen
-                ? 'bg-[#7C5CFF]/15 border-[#7C5CFF]/50 text-[#6D4AFF] dark:text-[#A78BFA]'
+                ? {
+                    backgroundColor: 'var(--accent-soft)',
+                    borderColor: 'var(--accent-primary)',
+                    color: 'var(--accent-primary)',
+                  }
+                : undefined
+            }
+            className={`h-8 px-2 sm:px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              inspectorOpen
+                ? ''
                 : 'bg-[var(--bg-surface-muted)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -602,7 +619,8 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 onDropBuilderPiece={(pieceId, targetId) => handleAttachPiece(pieceId, targetId)}
                 viewPlane={viewPlane}
                 resetTrigger={resetTrigger}
-                showOrbitals={showOrbitals}
+                showOrbitals={orbitalMode !== 'off'}
+                orbitalMode={orbitalMode}
                 showHybridPlanes={showHybridPlanes}
                 showChiral={showChiral}
                 showSymmetry={showSymmetry}
@@ -618,7 +636,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             )}
 
             {/* Top-Left Floating High-Tech Style Switcher & Live Condensed Formula HUD (SOLID rgba, ZERO backdrop-blur over WebGL) */}
-            <div className="absolute top-3 left-3 z-20 flex flex-col gap-1.5 max-w-[calc(100%-24px)] pointer-events-none">
+            <div className="absolute top-2.5 sm:top-3 left-2.5 right-2.5 sm:left-3 sm:right-auto z-20 flex flex-col gap-1.5 sm:max-w-[calc(100%-24px)] pointer-events-none">
               <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0B1022]/95 border border-white/12 shadow-lg pointer-events-auto w-fit max-w-full overflow-x-auto no-scrollbar">
                 {(
                   [
@@ -634,9 +652,17 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       type="button"
                       data-testid={`render-style-${styleId}`}
                       onClick={() => setRenderStyle(styleId)}
+                      style={
+                        active
+                          ? {
+                              backgroundColor: 'var(--accent-primary)',
+                              color: 'var(--accent-contrast)',
+                            }
+                          : undefined
+                      }
                       className={`px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#7C5CFF] text-white shadow-xs'
+                          ? 'shadow-xs'
                           : 'text-[#CBD5E1] hover:text-white hover:bg-white/8'
                       }`}
                     >
@@ -743,9 +769,17 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       type="button"
                       data-testid={`dock-tab-${tabId}`}
                       onClick={() => handleDockTabClick(tabId)}
+                      style={
+                        active
+                          ? {
+                              backgroundColor: 'var(--accent-primary)',
+                              color: 'var(--accent-contrast)',
+                            }
+                          : undefined
+                      }
                       className={`h-7 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#7C5CFF] text-white'
+                          ? ''
                           : 'text-[#94A3B8] hover:text-white hover:bg-white/6'
                       }`}
                     >
@@ -795,27 +829,61 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             {dockExpanded && (
               <div className="px-3 sm:px-4 py-2.5 bg-[#080C19]">
                 {dockTab === 'studio' && (
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    {/* Visual Quantum & Stereo Layers */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] mr-1 whitespace-nowrap">
-                        Layers
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Modular Orbital Mode + Stereo Layers */}
+                    <div className="flex flex-wrap items-center gap-1.5 max-w-full">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] mr-0.5 whitespace-nowrap">
+                        Orbitals
                       </span>
+                      <div className="inline-flex items-center rounded-lg bg-white/5 border border-white/10 p-0.5 shrink-0">
+                        {(
+                          [
+                            ['pi', 'π'],
+                            ['hybrid', 'Hybrid'],
+                            ['all', 'All'],
+                            ['off', 'Off'],
+                          ] as [ArOrbitalMode, string][]
+                        ).map(([mode, lbl]) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            data-testid={`lab-orbital-${mode}`}
+                            onClick={() => setOrbitalMode(mode)}
+                            className={`h-6 px-2 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                              orbitalMode === mode
+                                ? 'bg-[#38BDF8] text-[#050814]'
+                                : 'text-[#94A3B8] hover:text-white'
+                            }`}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+
+                      <span className="h-4 w-px bg-white/10 mx-0.5 shrink-0" />
+
                       {(
                         [
-                          ['Orbitals', showOrbitals, () => setShowOrbitals((v) => !v), '#38BDF8'],
-                          ['Planes', showHybridPlanes, () => setShowHybridPlanes((v) => !v), '#A78BFA'],
-                          ['Chiral & CIP', showChiral, () => setShowChiral((v) => !v), '#34D399'],
-                          ['Symmetry σ', showSymmetry, () => setShowSymmetry((v) => !v), '#2DD4BF'],
+                          ['Planes', showHybridPlanes, () => setShowHybridPlanes((v) => !v)],
+                          ['Chiral & CIP', showChiral, () => setShowChiral((v) => !v)],
+                          ['Symmetry σ', showSymmetry, () => setShowSymmetry((v) => !v)],
                         ] as const
                       ).map(([label, active, toggle]) => (
                         <button
                           key={label}
                           type="button"
                           onClick={toggle}
+                          style={
+                            active
+                              ? {
+                                  backgroundColor: 'var(--accent-soft)',
+                                  borderColor: 'var(--accent-primary)',
+                                }
+                              : undefined
+                          }
                           className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#7C5CFF]/22 border-[#7C5CFF]/65 text-white'
+                              ? 'text-white'
                               : 'bg-white/4 border-white/10 text-[#94A3B8] hover:text-white'
                           }`}
                         >
@@ -1093,9 +1161,17 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setInspectorTab('stereo')}
+                  style={
+                    inspectorTab === 'stereo'
+                      ? {
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-contrast)',
+                        }
+                      : undefined
+                  }
                   className={`py-1.5 px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'stereo'
-                      ? 'bg-[#7C5CFF] text-white'
+                      ? ''
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -1104,9 +1180,17 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setInspectorTab('isomers')}
+                  style={
+                    inspectorTab === 'isomers'
+                      ? {
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-contrast)',
+                        }
+                      : undefined
+                  }
                   className={`py-1.5 px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                     inspectorTab === 'isomers'
-                      ? 'bg-[#7C5CFF] text-white'
+                      ? ''
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -1130,7 +1214,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   {/* Deep AI Trigger + Export */}
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                      <Atom className="w-4 h-4 text-[#7C5CFF]" />
+                      <Atom className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
                       <span>Stereo Analyzer</span>
                     </h2>
                     <div className="flex items-center gap-1.5">
@@ -1146,7 +1230,12 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                         type="button"
                         onClick={handleDeepAiAnalysis}
                         disabled={aiLoading}
-                        className="h-8 px-3 rounded-lg bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 border border-[#7C5CFF]/50 text-xs font-semibold text-[#6D4AFF] dark:text-[#A78BFA] flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          borderColor: 'var(--accent-primary)',
+                          color: 'var(--accent-primary)',
+                        }}
+                        className="h-8 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap cursor-pointer"
                       >
                         {aiLoading ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1193,10 +1282,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   </div>
 
                   {/* Hybridization & Planes 1-Tap Demos */}
-                  <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[#7C5CFF]/25 space-y-2">
+                  <div className="p-3 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-[#7C5CFF]" />
+                        <Layers className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
                         <span>Hybridization Planes Demo</span>
                       </h3>
                     </div>
@@ -1361,7 +1450,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                   {/* Quick JEE Tutor Q&A */}
                   <section className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
                     <h3 className="font-display text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                      <MessageSquare className="w-3.5 h-3.5 text-[#7C5CFF]" />
+                      <MessageSquare className="w-3.5 h-3.5" style={{ color: 'var(--accent-primary)' }} />
                       <span>Ask JEE Chemistry Tutor</span>
                     </h3>
                     <form onSubmit={handleAskTutor} className="flex gap-1.5">
@@ -1370,13 +1459,13 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                         value={tutorQuestion}
                         onChange={(e) => setTutorQuestion(e.target.value)}
                         placeholder="Ask about planes, CIP, or isomerism..."
-                        className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[#7C5CFF]"
+                        className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-hairline)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
                       />
                       <button
                         type="submit"
                         disabled={tutorLoading || !tutorQuestion.trim()}
                         aria-label="Send question"
-                        className="h-9 w-9 shrink-0 rounded-xl bg-[#7C5CFF] hover:bg-[#6B48FF] text-white flex items-center justify-center disabled:opacity-45 cursor-pointer"
+                        className="studio-btn-primary h-9 w-9 shrink-0 rounded-xl flex items-center justify-center disabled:opacity-45 cursor-pointer"
                       >
                         {tutorLoading ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1386,7 +1475,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       </button>
                     </form>
                     {tutorAnswer && (
-                      <div className="p-3 rounded-xl bg-[var(--bg-surface-muted)] border border-[#7C5CFF]/35 text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
+                      <div className="p-3 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
                         {tutorAnswer}
                       </div>
                     )}
@@ -1401,7 +1490,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       </h2>
                       <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                         Generate enantiomers, diastereomers, E/Z & structural isomers for{' '}
-                        <span className="font-mono-tabular font-semibold text-[#6D4AFF] dark:text-[#A78BFA]">
+                        <span
+                          className="font-mono-tabular font-semibold"
+                          style={{ color: 'var(--accent-secondary)' }}
+                        >
                           {localStereo.formula}
                         </span>
                         .
@@ -1411,7 +1503,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                       type="button"
                       disabled={labIsomersLoading}
                       onClick={() => void handleGenerateLabIsomers()}
-                      className="w-full py-2.5 rounded-xl bg-[#7C5CFF] hover:bg-[#6B48FF] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      className="studio-btn-primary w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                     >
                       {labIsomersLoading ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
